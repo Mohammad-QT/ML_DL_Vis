@@ -13,6 +13,21 @@ steps:
   - Give each column a weight and add a starting value, the intercept.
   - "The prediction is: intercept + weight₁ × input₁ + weight₂ × input₂ + …"
   - Least squares picks all the weights together so that the total squared miss is as small as possible.
+quick:
+  steps:
+    - "Turn categories into 0/1 columns, <b>dropping one</b>"
+    - "Give each column its own <b>weight</b> plus intercept"
+    - "Multiply inputs by weights and <b>sum</b> them"
+    - "Fit all weights together to shrink total error"
+  caution: "Keeping every dummy column repeats the intercept (dummy variable trap)."
+  scene: multiple
+  words:
+    encode: "Encode inputs"
+    weights: "Assign weights"
+    sum: "Sum contributions"
+    fit: "Fit together"
+    intercept: "Intercept"
+    baseline: "baseline"
 caution:
   h: The dummy variable trap
   p: If you keep one 0/1 column for <b>every</b> state, the columns always add up to 1, which is the intercept column again. The weights are no longer unique. <mark>Drop one column.</mark> The dropped state becomes the baseline that the others are compared with.
