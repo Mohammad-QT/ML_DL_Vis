@@ -135,6 +135,10 @@ export const common = {
     nb_hint: 'Shift+Enter to run cell & advance',
     copy_all: 'Copy all',
     nb_cells: '{n} code cells',
+    nb_expand_all: 'Expand all', nb_collapse_all: 'Collapse all',
+    nb_run_step: 'Run step',
+    nb_core_badge: 'Core step', nb_visual_badge: 'Visual',
+    nb_hide_out: 'Hide output', nb_show_out: 'Show output', nb_out_hidden: 'Output hidden',
   },
   ar: {
     brand: 'AI Visual', nav_course: 'الدورة', nav_pick: 'اختر خوارزمية', nav_compare: 'قارن',
@@ -228,6 +232,10 @@ export const common = {
     nb_hint: 'Shift+Enter لتشغيل الخلية والانتقال للتالية',
     copy_all: 'نسخ الكل',
     nb_cells: '{n} خلايا كود',
+    nb_expand_all: 'فتح الكل', nb_collapse_all: 'طيّ الكل',
+    nb_run_step: 'شغّل الخطوة',
+    nb_core_badge: 'الخطوة الأساسية', nb_visual_badge: 'الرسم',
+    nb_hide_out: 'إخفاء الناتج', nb_show_out: 'إظهار الناتج', nb_out_hidden: 'الناتج مخفي',
   },
 };
 

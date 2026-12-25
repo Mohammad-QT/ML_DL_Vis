@@ -1,7 +1,7 @@
 ---
-// Colab-style multi-cell notebook rendered directly inside the Code tab.
-// Loads the lesson's real `.ipynb` at build time (Markdown + editable Code cells),
-// runs cells in a persistent Pyodide session with auto-run-above, rich DataFrame HTML tables, and plots.
+// Full-width Colab-style notebook rendered directly inside the Code tab.
+// Groups each lesson's real `.ipynb` into collapsible step boxes (closed by default, auto-opening when run),
+// highlights Core & Visual steps, shows animated loading shimmers, duration under [n], and Hide/Show output toggles.
 import { common, type Lang } from '../i18n/ui';
 import { loadLessonNotebook } from '../pyrunner/notebook';
 import { highlightPython } from '../codeSync';
@@ -54,6 +54,10 @@ const arSteps = [
   data-py-stopped={c.py_stopped}
   data-py-empty={c.py_empty}
   data-py-hint={c.nb_hint}
+  data-out-label={c.py_out_h}
+  data-out-hidden={c.nb_out_hidden}
+  data-hide-out={c.nb_hide_out}
+  data-show-out={c.nb_show_out}
 >
   <div class="nb-toolbar">
     {!nb.unsupported ? (
@@ -65,10 +69,14 @@ const arSteps = [
           <span aria-hidden="true">■</span> <span>{c.stop_code}</span>
         </button>
         <button type="button" class="chip" data-nb-reset>{c.nb_reset}</button>
+        <button type="button" class="chip" data-nb-toggle-all data-expand={c.nb_expand_all} data-collapse={c.nb_collapse_all}>{c.nb_expand_all}</button>
         <span class="py-status" data-py-status>{c.nb_hint}</span>
       </>
     ) : (
-      <div class="py-unsupported" data-py-unsupported>{c.py_tf_note}</div>
+      <>
+        <div class="py-unsupported" data-py-unsupported>{c.py_tf_note}</div>
+        <button type="button" class="chip" data-nb-toggle-all data-expand={c.nb_expand_all} data-collapse={c.nb_collapse_all}>{c.nb_expand_all}</button>
+      </>
     )}
     <span class="cb-sp"></span>
     <span class="nb-meta mono">{c.nb_cells.replace('{n}', String(nb.codeCount))}</span>
@@ -90,50 +98,93 @@ const arSteps = [
     </div>
   )}
 
-  <div class="nb-cells">
-    {nb.cells.map(cell => cell.type === 'markdown' ? (
-      <div class="nb-md" dir="ltr" set:html={cell.html} />
-    ) : (
-      <div class="nb-cell" data-nb-cell={cell.codeIndex} dir="ltr">
-        <div class="nb-gutter">
-          {!nb.unsupported && (
-            <button
-              type="button"
-              class="nb-play"
-              data-run-cell={cell.codeIndex}
-              data-run-py={cell.codeIndex === 0 ? '' : undefined}
-              aria-label={c.run_cell}
-              title={c.run_cell}
-            >▶</button>
+  {nb.introHtml && (
+    <div class="nb-intro nb-md" dir="ltr" set:html={nb.introHtml} />
+  )}
+
+  <div class="nb-sections">
+    {nb.sections.map(sec => (
+      <section
+        class="nb-sec"
+        data-nb-sec={sec.id}
+        data-kind={sec.kind}
+        data-open="0"
+        data-code-indices={JSON.stringify(sec.codeIndices)}
+      >
+        <header class="nb-sec-head">
+          <button type="button" class="nb-sec-toggle" data-sec-toggle aria-expanded="false">
+            <span class="nb-chev" aria-hidden="true">▸</span>
+            <span class="nb-sec-title" dir="ltr">{sec.title}</span>
+            {sec.kind === 'core' && (
+              <span class="nb-badge core"><span aria-hidden="true">★</span> {c.nb_core_badge}</span>
+            )}
+            {sec.kind === 'visual' && (
+              <span class="nb-badge visual"><span aria-hidden="true">◆</span> {c.nb_visual_badge}</span>
+            )}
+            {sec.codeIndices.length > 0 && (
+              <span class="nb-sec-count mono">{sec.codeIndices.length === 1 ? '1 cell' : `${sec.codeIndices.length} cells`}</span>
+            )}
+          </button>
+          <span class="nb-sec-status mono" data-sec-status></span>
+          {!nb.unsupported && sec.codeIndices.length > 0 && (
+            <button type="button" class="chip sec-run" data-run-sec={sec.id}>
+              <span aria-hidden="true">▶</span> <span>{c.nb_run_step}</span>
+            </button>
           )}
-          <span class="nb-count mono" data-cell-count>[ ]</span>
-        </div>
-        <div class="nb-body">
-          <div class="code-editor">
-            <pre class="code-hl" aria-hidden="true" data-code-pre data-raw-code={cell.source} set:html={highlightPython(cell.source) + (cell.source.endsWith('\n') ? ' ' : '\n')} />
-            <textarea
-              class="code-ta"
-              data-code-ta
-              spellcheck="false"
-              autocomplete="off"
-              autocorrect="off"
-              autocapitalize="off"
-              aria-label={`${c.code_edit_label} ${cell.codeIndex + 1}`}
-            >{cell.source}</textarea>
-          </div>
-          <div class="cell-out" data-cell-out hidden aria-live="polite">
-            <div class="cell-out-bar">
-              <span class="py-time mono" data-cell-time></span>
-              <span class="cb-sp"></span>
-              <button type="button" class="chip small-chip" data-cell-clear>{c.clear_out}</button>
+        </header>
+
+        <div class="nb-sec-body" data-sec-body hidden>
+          {sec.cells.map(cell => cell.type === 'markdown' ? (
+            <div class="nb-md" dir="ltr" set:html={cell.html} />
+          ) : (
+            <div class="nb-cell" data-nb-cell={cell.codeIndex} dir="ltr">
+              <div class="nb-gutter">
+                {!nb.unsupported && (
+                  <button
+                    type="button"
+                    class="nb-play"
+                    data-run-cell={cell.codeIndex}
+                    data-run-py={cell.codeIndex === 0 ? '' : undefined}
+                    aria-label={c.run_cell}
+                    title={c.run_cell}
+                  ><span class="play-tri" aria-hidden="true">▶</span></button>
+                )}
+                <span class="nb-count mono" data-cell-count>[ ]</span>
+                <span class="nb-dur mono" data-cell-dur hidden></span>
+              </div>
+              <div class="nb-body">
+                <div class="code-editor">
+                  <div class="run-shimmer" aria-hidden="true"></div>
+                  <pre class="code-hl" aria-hidden="true" data-code-pre data-raw-code={cell.source} set:html={highlightPython(cell.source) + (cell.source.endsWith('\n') ? ' ' : '\n')} />
+                  <textarea
+                    class="code-ta"
+                    data-code-ta
+                    spellcheck="false"
+                    autocomplete="off"
+                    autocorrect="off"
+                    autocapitalize="off"
+                    aria-label={`${c.code_edit_label} ${cell.codeIndex + 1}`}
+                  >{cell.source}</textarea>
+                </div>
+                <div class="cell-out" data-cell-out hidden aria-live="polite">
+                  <div class="cell-out-bar">
+                    <span class="out-lbl mono" data-cell-out-label>{c.py_out_h}</span>
+                    <span class="cb-sp"></span>
+                    <button type="button" class="chip small-chip" data-cell-toggle-out>{c.nb_hide_out}</button>
+                    <button type="button" class="chip small-chip" data-cell-clear>{c.clear_out}</button>
+                  </div>
+                  <div class="cell-out-body" data-cell-out-body>
+                    <pre class="py-stdout" data-cell-stdout hidden></pre>
+                    <div class="nb-html" data-cell-html hidden></div>
+                    <div class="py-plots" data-cell-plots hidden></div>
+                    <pre class="py-stderr" data-cell-stderr hidden></pre>
+                  </div>
+                </div>
+              </div>
             </div>
-            <pre class="py-stdout" data-cell-stdout hidden></pre>
-            <div class="nb-html" data-cell-html hidden></div>
-            <div class="py-plots" data-cell-plots hidden></div>
-            <pre class="py-stderr" data-cell-stderr hidden></pre>
-          </div>
+          ))}
         </div>
-      </div>
+      </section>
     ))}
   </div>
 
@@ -157,10 +208,10 @@ const arSteps = [
 </script>
 
 <style>
-  .nb-wrap { margin-top: 14px; display: grid; gap: 14px; }
+  .nb-wrap { margin-top: 14px; display: grid; gap: 12px; width: 100%; }
   .nb-toolbar {
     display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
-    padding: 10px 12px; border: 1.5px solid var(--rule); border-radius: 14px; background: var(--paper);
+    padding: 10px 14px; border: 1.5px solid var(--rule); border-radius: 14px; background: var(--paper);
   }
   .cb-sp { flex: 1; min-width: 8px; }
   .nb-meta { font-size: 12px; color: var(--muted); }
@@ -168,38 +219,112 @@ const arSteps = [
   :global(html[dir="rtl"]) .py-status { font-family: var(--body); }
   .py-unsupported { width: 100%; background: color-mix(in srgb, var(--hl) 18%, var(--sheet)); border-inline-start: 4px solid var(--hl); border-radius: 10px; padding: 8px 12px; font-size: 14.5px; }
   .sync-pill { font: 600 12px var(--mono); color: var(--ok); background: rgba(15, 122, 78, .14); padding: 4px 10px; border-radius: 99px; }
-  .sync-pill[hidden], button[hidden], .cell-out[hidden], .py-stdout[hidden], .nb-html[hidden], .py-stderr[hidden], .py-plots[hidden], .explain-box[hidden] { display: none; }
+  .sync-pill[hidden], button[hidden], .nb-sec-body[hidden], .nb-dur[hidden], .cell-out[hidden], .cell-out-body[hidden], .py-stdout[hidden], .nb-html[hidden], .py-stderr[hidden], .py-plots[hidden], .explain-box[hidden] { display: none; }
 
-  .nb-cells { display: grid; gap: 10px; border: 1.5px solid var(--rule); border-radius: 16px; padding: 14px; background: var(--paper); }
+  .nb-intro { border: 1.5px solid var(--rule); border-radius: 14px; background: var(--paper); padding: 12px 16px; }
 
-  .nb-md { direction: ltr; text-align: left; padding: 4px 8px; font-size: 14.5px; line-height: 1.55; color: var(--ink); }
-  .nb-md :global(h3) { font: 750 20px/1.2 var(--display); margin: 4px 0 6px; }
-  .nb-md :global(h4) { font: 700 16.5px/1.25 var(--display); margin: 10px 0 4px; }
-  .nb-md :global(h5) { font: 700 14.5px/1.3 var(--display); margin: 8px 0 3px; }
+  .nb-sections { display: grid; gap: 10px; width: 100%; }
+  .nb-sec {
+    position: relative;
+    border: 1.5px solid var(--rule);
+    border-radius: 14px;
+    background: var(--sheet);
+    overflow: hidden;
+    transition: border-color .2s, background-color .2s, box-shadow .2s;
+  }
+  .nb-sec[data-kind="core"] {
+    border-inline-start: 4px solid var(--hl);
+    background: color-mix(in srgb, var(--hl) 7%, var(--sheet));
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--hl) 32%, transparent);
+  }
+  .nb-sec[data-kind="visual"] {
+    border-inline-start: 4px solid var(--a);
+    background: color-mix(in srgb, var(--a) 6%, var(--sheet));
+  }
+  .nb-sec.running {
+    border-color: var(--hl);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--hl) 28%, transparent);
+  }
+  .nb-sec.running::before {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    top: 0;
+    height: 3px;
+    background: linear-gradient(90deg, transparent, var(--hl), var(--a), transparent);
+    background-size: 200% 100%;
+    animation: nb-shimmer 1.1s linear infinite;
+    z-index: 2;
+  }
+  .nb-sec.done .nb-sec-status { color: var(--ok); }
+  .nb-sec.err { border-color: var(--bad); }
+  .nb-sec.err .nb-sec-status { color: var(--bad); }
+
+  .nb-sec-head {
+    display: flex; align-items: center; gap: 10px; padding: 10px 14px; flex-wrap: wrap;
+  }
+  .nb-sec-toggle {
+    flex: 1; min-width: 180px; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px;
+    background: none; border: 0; color: var(--ink); font: 700 15.5px var(--body); cursor: pointer; text-align: start; padding: 2px 0;
+  }
+  .nb-chev { display: inline-block; color: var(--muted); transition: transform .18s ease; font-size: 13px; }
+  .nb-sec[data-open="1"] .nb-chev { transform: rotate(90deg); color: var(--ink); }
+  .nb-sec-title { font-family: var(--display); font-weight: 700; }
+  .nb-badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    font: 700 11.5px var(--body); padding: 2px 9px; border-radius: 99px; white-space: nowrap;
+  }
+  .nb-badge.core { background: color-mix(in srgb, var(--hl) 24%, var(--sheet)); color: var(--ink); border: 1px solid color-mix(in srgb, var(--hl) 65%, transparent); }
+  .nb-badge.visual { background: color-mix(in srgb, var(--a) 18%, var(--sheet)); color: var(--a); border: 1px solid color-mix(in srgb, var(--a) 45%, transparent); }
+  .nb-sec-count { font-size: 11.5px; color: var(--muted); font-weight: 500; }
+  .nb-sec-status { font-size: 13px; font-weight: 700; min-width: 16px; text-align: center; }
+  .sec-run { font-size: 12.5px; padding: 4px 10px; display: inline-flex; align-items: center; gap: 5px; }
+
+  .nb-sec-body { border-top: 1px solid var(--rule); padding: 14px; display: grid; gap: 12px; background: var(--paper); }
+
+  .nb-md { direction: ltr; text-align: left; font-size: 14.5px; line-height: 1.55; color: var(--ink); }
+  .nb-md :global(h3) { font: 750 20px/1.2 var(--display); margin: 0 0 6px; }
+  .nb-md :global(h4) { font: 700 16.5px/1.25 var(--display); margin: 6px 0 4px; }
+  .nb-md :global(h5) { font: 700 14.5px/1.3 var(--display); margin: 6px 0 3px; }
   .nb-md :global(p) { margin: 0 0 6px; color: var(--muted); }
+  .nb-md :global(p:last-child) { margin-bottom: 0; }
   .nb-md :global(ul) { margin: 0 0 6px; padding-inline-start: 20px; color: var(--muted); }
   .nb-md :global(a) { color: var(--a); text-decoration: underline; text-underline-offset: 2px; }
   .nb-md :global(code) { font: 500 .86em var(--mono); background: var(--sheet); padding: 1px 5px; border-radius: 4px; color: var(--ink); }
 
-  .nb-cell { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 8px; align-items: start; }
+  .nb-cell { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 10px; align-items: start; }
   .nb-cell.running .code-editor { border-color: var(--hl); }
   .nb-cell.err .code-editor { border-color: var(--bad); }
-  .nb-gutter { display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 8px; }
+  .nb-gutter { display: flex; flex-direction: column; align-items: center; gap: 3px; padding-top: 6px; }
   .nb-play {
-    width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid var(--muted);
+    position: relative; width: 32px; height: 32px; border-radius: 50%; border: 1.5px solid var(--muted);
     background: var(--sheet); color: var(--ink); font-size: 11px; line-height: 1;
     display: grid; place-items: center; cursor: pointer; padding-left: 2px;
     transition: background-color .15s, border-color .15s, color .15s, transform .12s;
   }
   .nb-play:hover:not(:disabled) { background: var(--hl); border-color: var(--ink); color: #15202b; transform: scale(1.06); }
-  .nb-play:disabled { opacity: .45; cursor: default; }
-  .nb-count { font-size: 11px; color: var(--muted); }
+  .nb-play:disabled { opacity: .55; cursor: default; }
+  .nb-cell.running .nb-play { padding-left: 0; border-color: transparent; background: var(--paper); }
+  .nb-cell.running .nb-play .play-tri { opacity: 0; }
+  .nb-cell.running .nb-play::after {
+    content: ""; position: absolute; inset: 2px; border-radius: 50%;
+    border: 2.5px solid var(--rule); border-top-color: var(--hl);
+    animation: nb-spin .75s linear infinite;
+  }
+  .nb-count { font-size: 11.5px; color: var(--muted); }
+  .nb-dur { font-size: 10.5px; color: var(--ok); font-weight: 600; line-height: 1.2; }
 
-  .nb-body { min-width: 0; display: grid; gap: 6px; }
+  .nb-body { min-width: 0; display: grid; gap: 8px; }
   .code-editor { position: relative; border-radius: 12px; background: var(--code-bg); border: 1.5px solid var(--rule); overflow: hidden; }
   .code-editor:focus-within { outline: 3px solid var(--a); outline-offset: 1px; }
+  .run-shimmer {
+    display: none; position: absolute; inset-inline: 0; top: 0; height: 3px; z-index: 3;
+    background: linear-gradient(90deg, transparent, var(--hl), var(--a), transparent);
+    background-size: 200% 100%; animation: nb-shimmer 1.1s linear infinite;
+  }
+  .nb-cell.running .run-shimmer { display: block; }
   .code-hl, .code-ta {
-    margin: 0; padding: 12px 14px; font: 13.5px/1.6 var(--mono);
+    margin: 0; padding: 13px 16px; font: 13.5px/1.6 var(--mono);
     tab-size: 4; white-space: pre; word-wrap: normal; border: 0; border-radius: 0;
     width: 100%; min-height: 54px; box-sizing: border-box; direction: ltr; text-align: left;
   }
@@ -211,26 +336,33 @@ const arSteps = [
   }
   .code-ta::selection { background: rgba(125, 156, 255, .32); color: transparent; }
 
-  .cell-out { border: 1px solid var(--rule); border-radius: 10px; background: var(--sheet); padding: 8px 10px; display: grid; gap: 6px; }
+  .cell-out { border: 1px solid var(--rule); border-radius: 12px; background: var(--sheet); padding: 8px 12px; display: grid; gap: 8px; }
   .cell-out-bar { display: flex; align-items: center; gap: 8px; }
-  .py-time { font-size: 11.5px; color: var(--muted); }
-  .small-chip { font-size: 11.5px; padding: 2px 8px; }
-  .py-stdout { margin: 0; font-size: 13px; background: var(--code-bg); color: var(--code-ink); padding: 10px 12px; border-radius: 8px; max-height: 260px; overflow: auto; white-space: pre; }
+  .out-lbl { font-size: 11.5px; color: var(--muted); font-weight: 600; }
+  .small-chip { font-size: 11.5px; padding: 2px 9px; }
+  .cell-out-body { display: grid; gap: 8px; }
+  .py-stdout { margin: 0; font-size: 13px; background: var(--code-bg); color: var(--code-ink); padding: 10px 12px; border-radius: 8px; max-height: 280px; overflow: auto; white-space: pre; }
   .py-stderr { margin: 0; font-size: 12.5px; background: color-mix(in srgb, var(--bad) 12%, var(--code-bg)); color: #ff9eb0; border: 1px solid var(--bad); padding: 10px 12px; border-radius: 8px; max-height: 240px; overflow: auto; white-space: pre-wrap; }
   .nb-html { overflow-x: auto; font-size: 12.5px; }
   .nb-html :global(table) { border-collapse: collapse; width: auto; min-width: 60%; background: var(--sheet); }
-  .nb-html :global(th), .nb-html :global(td) { border: 1px solid var(--rule); padding: 4px 8px; text-align: right; white-space: nowrap; }
+  .nb-html :global(th), .nb-html :global(td) { border: 1px solid var(--rule); padding: 4px 10px; text-align: right; white-space: nowrap; }
   .nb-html :global(thead th) { background: var(--paper); font-weight: 700; }
   .py-plots { display: grid; gap: 8px; }
-  .py-plots :global(img) { width: 100%; max-width: 620px; height: auto; border-radius: 8px; border: 1px solid var(--rule); background: var(--sheet); }
+  .py-plots :global(img) { width: 100%; max-width: 760px; height: auto; border-radius: 8px; border: 1px solid var(--rule); background: #f6faf8; }
 
   .explain-box, .colab-try, .ar-guide { background: var(--paper); border-radius: 14px; padding: 12px 16px; font-size: 14.5px; line-height: 1.5; }
   .explain-box ul, .colab-try ul, .ar-guide ul { list-style: disc; padding-inline-start: 20px; display: grid; gap: 6px; margin-top: 6px; }
   .ar-guide { border-inline-start: 4px solid var(--a); }
 
+  @keyframes nb-spin { to { transform: rotate(360deg); } }
+  @keyframes nb-shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+  @media (prefers-reduced-motion: reduce) {
+    .nb-sec.running::before, .nb-cell.running .run-shimmer, .nb-cell.running .nb-play::after { animation: none; }
+  }
   @media (max-width: 600px) {
-    .nb-cells { padding: 10px 8px; }
-    .nb-cell { grid-template-columns: 36px minmax(0, 1fr); gap: 6px; }
+    .nb-sec-body { padding: 10px 8px; }
+    .nb-cell { grid-template-columns: 42px minmax(0, 1fr); gap: 6px; }
     .code-hl, .code-ta { font-size: 12.5px; padding: 10px 11px; }
   }
 </style>

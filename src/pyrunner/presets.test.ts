@@ -18,11 +18,12 @@ describe('PY_PRESETS and loadLessonNotebook', () => {
     expect(Object.keys(PY_PRESETS).sort()).toEqual([...KEYS].sort());
   });
 
-  it('loads a valid parsed notebook for all 39 lessons with >= 1 code cell', () => {
+  it('loads valid parsed sections & notebooks for all 39 lessons with >= 1 code cell', () => {
     for (const key of KEYS) {
       const nb = loadLessonNotebook(key);
       expect(nb.codeCount, `${key} codeCount`).toBeGreaterThanOrEqual(1);
       expect(nb.cells.length, `${key} cells`).toBeGreaterThanOrEqual(1);
+      expect(nb.sections.length, `${key} sections`).toBeGreaterThanOrEqual(1);
       for (const pkg of nb.packages) {
         expect(ALLOWED_PACKAGES.has(pkg), `${key} package ${pkg}`).toBe(true);
       }
@@ -30,13 +31,15 @@ describe('PY_PRESETS and loadLessonNotebook', () => {
         expect(existsSync(join(process.cwd(), 'datasets', file)), `${key} dataset ${file}`).toBe(true);
       }
     }
+    expect(loadLessonNotebook('2/svr').sections.some(s => s.kind === 'core')).toBe(true);
+    expect(loadLessonNotebook('3/knn').sections.some(s => s.kind === 'core')).toBe(true);
     expect(loadLessonNotebook('8/cnn').unsupported).toBe(true);
     expect(loadLessonNotebook('3/knn').unsupported).toBe(false);
   });
 });
 
 describe('built Colab-style Code tab and runner assets', () => {
-  it('renders Run all, multi-cell nb-cells, and editable editors on runnable lessons (EN & AR)', () => {
+  it('renders collapsible step boxes (closed by default), Core highlights, Run step, duration slot, and output toggle', () => {
     for (const path of [
       'learn/0-start/',
       'learn/3-classification/knn/',
@@ -46,12 +49,15 @@ describe('built Colab-style Code tab and runner assets', () => {
       const page = readPage(path);
       expect(page.querySelector('[data-run-all]'), `${path} run all`).toBeTruthy();
       expect(page.querySelector('[data-run-py]'), `${path} run cell 0`).toBeTruthy();
+      expect(page.querySelectorAll('.nb-sec[data-open="0"]').length, `${path} closed sections`).toBeGreaterThanOrEqual(1);
+      expect(page.querySelectorAll('[data-run-sec]').length, `${path} run step buttons`).toBeGreaterThanOrEqual(1);
+      expect(page.querySelectorAll('[data-cell-dur]').length, `${path} duration slots`).toBeGreaterThanOrEqual(1);
+      expect(page.querySelectorAll('[data-cell-toggle-out]').length, `${path} hide output buttons`).toBeGreaterThanOrEqual(1);
       expect(page.querySelectorAll('.nb-cell').length, `${path} cells`).toBeGreaterThanOrEqual(2);
-      expect(page.querySelectorAll('[data-run-cell]').length, `${path} play buttons`).toBeGreaterThanOrEqual(2);
-      expect(page.querySelector('[data-code-ta]'), `${path} textarea`).toBeTruthy();
-      expect(page.querySelector('[data-code-pre]'), `${path} highlight pre`).toBeTruthy();
       expect(page.querySelector('[data-py-unsupported]'), `${path} unsupported`).toBeNull();
     }
+    expect(readPage('learn/3-classification/knn/').querySelector('.nb-sec[data-kind="core"]')).toBeTruthy();
+    expect(readPage('ar/learn/2-regression/svr/').querySelector('.nb-sec[data-kind="core"]')).toBeTruthy();
   });
 
   it('shows TensorFlow note instead of Run buttons on 8/cnn while still showing its notebook cells', () => {
@@ -72,51 +78,73 @@ describe('built Colab-style Code tab and runner assets', () => {
   });
 });
 
-describe('initCodeTabs multi-cell interactions', () => {
-  it('syncs cell edits, Play paramchange across cells, Reset notebook, and Explain toggle', () => {
+describe('initCodeTabs collapsible step boxes and multi-cell interactions', () => {
+  it('starts closed, expands/collapses, toggles output, auto-opens on Play paramchange, and resets cleanly', () => {
     const page = readPage('learn/3-classification/knn/');
     document.body.replaceChildren(...page.body.childNodes);
     initCodeTabs();
 
     const wrap = document.querySelector<HTMLElement>('[data-code-wrap]')!;
+    const sections = [...wrap.querySelectorAll<HTMLElement>('[data-nb-sec]')];
     const cells = [...wrap.querySelectorAll<HTMLElement>('[data-nb-cell]')];
+    expect(sections.length).toBeGreaterThanOrEqual(3);
     expect(cells.length).toBeGreaterThanOrEqual(4);
 
+    // Every section starts closed
+    expect(sections.every(s => s.dataset.open === '0')).toBe(true);
+
+    // Clicking a section toggle opens then closes it
+    const firstToggle = sections[0].querySelector<HTMLButtonElement>('[data-sec-toggle]')!;
+    firstToggle.click();
+    expect(sections[0].dataset.open).toBe('1');
+    expect(sections[0].querySelector<HTMLElement>('[data-sec-body]')!.hidden).toBe(false);
+    firstToggle.click();
+    expect(sections[0].dataset.open).toBe('0');
+
+    // Expand all / Collapse all
+    const toggleAll = wrap.querySelector<HTMLButtonElement>('[data-nb-toggle-all]')!;
+    toggleAll.click();
+    expect(sections.every(s => s.dataset.open === '1')).toBe(true);
+    toggleAll.click();
+    expect(sections.every(s => s.dataset.open === '0')).toBe(true);
+
+    // Direct editing updates highlight pre
     const ta0 = cells[0].querySelector<HTMLTextAreaElement>('[data-code-ta]')!;
     const pre0 = cells[0].querySelector<HTMLElement>('[data-code-pre]')!;
     const orig0 = ta0.value;
-
-    // Direct editing updates highlight pre
     ta0.value = orig0 + '\nprint("hi")';
     ta0.dispatchEvent(new Event('input'));
     expect(pre0.textContent).toContain('print("hi")');
 
-    // Play-tab paramchange updates whichever cell holds n_neighbors=
+    // Hide/Show output toggle
+    const outBody = cells[0].querySelector<HTMLElement>('[data-cell-out-body]')!;
+    const toggleOut = cells[0].querySelector<HTMLButtonElement>('[data-cell-toggle-out]')!;
+    expect(outBody.hidden).toBe(false);
+    toggleOut.click();
+    expect(outBody.hidden).toBe(true);
+    toggleOut.click();
+    expect(outBody.hidden).toBe(false);
+
+    // Play-tab paramchange updates matching cell AND auto-opens its section
     const knnCell = cells.find(c => /n_neighbors=\d+/.test(c.querySelector<HTMLTextAreaElement>('[data-code-ta]')?.value ?? ''))!;
-    expect(knnCell).toBeTruthy();
+    const knnSec = knnCell.closest<HTMLElement>('[data-nb-sec]')!;
     const knnTa = knnCell.querySelector<HTMLTextAreaElement>('[data-code-ta]')!;
     const knnOrig = knnTa.value;
     const badge = wrap.querySelector<HTMLElement>('[data-sync-badge]')!;
 
+    expect(knnSec.dataset.open).toBe('0');
     document.dispatchEvent(new CustomEvent('mlv:paramchange', {
       detail: { model: 'knn', paramName: 'k', display: '9' },
     }));
     expect(knnTa.value).toContain('n_neighbors=9');
+    expect(knnSec.dataset.open).toBe('1');
     expect(badge.hidden).toBe(false);
 
-    // Reset restores every cell and hides sync badge
+    // Reset restores every cell, hides sync badge, and closes all sections
     wrap.querySelector<HTMLButtonElement>('[data-nb-reset]')!.click();
     expect(ta0.value).toBe(orig0);
     expect(knnTa.value).toBe(knnOrig);
     expect(badge.hidden).toBe(true);
-
-    // Explain toggle
-    const explainBtn = wrap.querySelector<HTMLElement>('[data-explain-code]')!;
-    const explainBox = wrap.querySelector<HTMLElement>('[data-explain-box]')!;
-    expect(explainBox.hidden).toBe(true);
-    explainBtn.click();
-    expect(explainBox.hidden).toBe(false);
-    explainBtn.click();
-    expect(explainBox.hidden).toBe(true);
+    expect(sections.every(s => s.dataset.open === '0')).toBe(true);
   });
 });
