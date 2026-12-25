@@ -104,6 +104,7 @@ export function initCodeTabs() {
       outHidden: wrap.dataset.outHidden ?? 'Output hidden',
       hideOut: wrap.dataset.hideOut ?? 'Hide output',
       showOut: wrap.dataset.showOut ?? 'Show output',
+      plotZoom: wrap.dataset.plotZoom ?? 'Click to enlarge',
     };
 
     const sections = [...wrap.querySelectorAll<HTMLElement>('[data-nb-sec]')];
@@ -330,10 +331,21 @@ export function initCodeTabs() {
         }
         if (cell.plotsEl && hasPlots) {
           cell.plotsEl.replaceChildren(...res.plots.map((b64, i) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'plot-thumb';
+            btn.dataset.plotOpen = '';
+            btn.setAttribute('aria-label', `${labels.plotZoom}: Cell ${cell.index + 1} plot ${i + 1}`);
+            btn.title = labels.plotZoom;
             const img = document.createElement('img');
             img.src = `data:image/png;base64,${b64}`;
             img.alt = `Cell ${cell.index + 1} plot ${i + 1}`;
-            return img;
+            const pill = document.createElement('span');
+            pill.className = 'plot-zoom-pill';
+            pill.setAttribute('aria-hidden', 'true');
+            pill.textContent = `⤢ ${labels.plotZoom}`;
+            btn.append(img, pill);
+            return btn;
           }));
           cell.plotsEl.hidden = false;
         }
@@ -469,6 +481,63 @@ export function initCodeTabs() {
       explainBox.hidden = !open;
       explainBtn.textContent = open ? (explainBtn.dataset.hideLabel ?? 'Hide') : (explainBtn.dataset.showLabel ?? 'Explain');
     });
+
+    const lb = wrap.querySelector<HTMLElement>('[data-plot-lb]');
+    const lbImg = lb?.querySelector<HTMLImageElement>('[data-plot-lb-img]') ?? null;
+    const lbTitle = lb?.querySelector<HTMLElement>('[data-plot-lb-title]') ?? null;
+    const lbDl = lb?.querySelector<HTMLAnchorElement>('[data-plot-lb-dl]') ?? null;
+    const lbClose = lb?.querySelector<HTMLButtonElement>('[data-plot-lb-close]') ?? null;
+    let lastFocus: HTMLElement | null = null;
+
+    const openLightbox = (img: HTMLImageElement) => {
+      if (!lb || !lbImg) return;
+      lbImg.src = img.src;
+      lbImg.alt = img.alt;
+      if (lbTitle) lbTitle.textContent = img.alt || labels.outLabel;
+      if (lbDl) {
+        lbDl.href = img.src;
+        const slug = `${lessonKey || 'plot'}-${img.alt || 'figure'}`
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-|-$/g, '');
+        lbDl.setAttribute('download', `${slug || 'plot'}.png`);
+      }
+      lastFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      lb.hidden = false;
+      lbClose?.focus();
+    };
+
+    const closeLightbox = () => {
+      if (!lb || lb.hidden) return;
+      lb.hidden = true;
+      lbImg?.removeAttribute('src');
+      lbDl?.removeAttribute('href');
+      lbDl?.removeAttribute('download');
+      if (lastFocus?.isConnected) lastFocus.focus();
+    };
+
+    if (lb) {
+      wrap.addEventListener('click', ev => {
+        const target = ev.target;
+        if (!(target instanceof Element)) return;
+        const thumb = target.closest<HTMLElement>('[data-plot-open]');
+        const img = thumb?.querySelector<HTMLImageElement>('img')
+          ?? (target instanceof HTMLImageElement && target.closest('.py-plots') ? target : null);
+        if (img?.src) openLightbox(img);
+      });
+      lbClose?.addEventListener('click', closeLightbox);
+      lb.addEventListener('click', ev => {
+        if (ev.target === lb) closeLightbox();
+      });
+      const onKey = (ev: KeyboardEvent) => {
+        if (!lb.isConnected) {
+          document.removeEventListener('keydown', onKey);
+          return;
+        }
+        if (!lb.hidden && ev.key === 'Escape') closeLightbox();
+      };
+      document.addEventListener('keydown', onKey);
+    }
 
     document.addEventListener('mlv:paramchange', (ev: Event) => {
       const { model, paramName, display } = (ev as CustomEvent<{ model: string; paramName: string; display: string }>).detail;

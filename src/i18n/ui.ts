@@ -141,6 +141,8 @@ export const common = {
     nb_run_step: 'Run step',
     nb_core_badge: 'Core step', nb_visual_badge: 'Visual',
     nb_hide_out: 'Hide output', nb_show_out: 'Show output', nb_out_hidden: 'Output hidden',
+    plot_zoom: 'Click to enlarge',
+    plot_download: 'Download PNG',
   },
   ar: {
     brand: 'AI Visual', nav_course: 'الدورة', nav_pick: 'اختر خوارزمية', nav_compare: 'قارن',
@@ -240,6 +242,8 @@ export const common = {
     nb_run_step: 'شغّل الخطوة',
     nb_core_badge: 'الخطوة الأساسية', nb_visual_badge: 'الرسم',
     nb_hide_out: 'إخفاء الناتج', nb_show_out: 'إظهار الناتج', nb_out_hidden: 'الناتج مخفي',
+    plot_zoom: 'اضغط للتكبير',
+    plot_download: 'تنزيل PNG',
   },
 };
 
