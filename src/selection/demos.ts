@@ -323,7 +323,7 @@ function boost(root: HTMLElement, ui: UI) {
     <figure class="sheet pane" style="max-width:560px;margin-top:16px"><figcaption><b>${ui.chart_h}</b></figcaption><div data-chart></div><figcaption data-best aria-live="polite"></figcaption></figure>
     <p class="dnote">${ui.note}</p>`;
   const q = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s)!;
-  const board = new Board(q<HTMLCanvasElement>('canvas'), store, { static: true, cell: 5 });
+  const board = new Board(q<HTMLCanvasElement>('canvas'), store, { static: true, cell: 5, showTrainMistakes: true });
   let fit = fitBoost([], { rounds: 1, lr: state.lr, depth: state.depth }), curves = { tr: [] as number[], te: [] as number[], best: 0 };
 
   const show = () => {

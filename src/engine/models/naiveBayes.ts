@@ -1,4 +1,4 @@
-import type { Trainable } from '../types';
+import type { Label, Trainable } from '../types';
 import { sigmoid } from './logistic';
 
 interface ClassStats { prior: number; mx: number; my: number; vx: number; vy: number }
@@ -23,5 +23,6 @@ export function naiveBayes(): Trainable {
         - (x - s.mx) ** 2 / (2 * s.vx) - (y - s.my) ** 2 / (2 * s.vy));
       return sigmoid(ll[1] - ll[0]);
     },
+    gaussians: () => st.map((s, i) => ({ c: i as Label, mx: s.mx, my: s.my, sx: Math.sqrt(s.vx), sy: Math.sqrt(s.vy) })),
   };
 }

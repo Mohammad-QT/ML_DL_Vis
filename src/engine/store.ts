@@ -43,6 +43,7 @@ export type PresetName = keyof typeof PRESETS;
 export const isPreset = (name: string): name is PresetName => name in PRESETS;
 
 const clamp01 = (v: number) => Math.min(0.985, Math.max(0.015, v));
+const clonePts = (pts: Point[]): Point[] => pts.map(p => ({ ...p }));
 
 /** Shared dataset: points plus a train/test split. Boards and scores subscribe to it. */
 export class Store {
@@ -50,6 +51,7 @@ export class Store {
   testFrac: number;
   presetName: PresetName | null = null;
   private subs: Array<(s: Store) => void> = [];
+  private initial: { points: Point[]; presetName: PresetName | null } | null = null;
 
   constructor(opts: { testFrac?: number } = {}) {
     this.testFrac = opts.testFrac ?? 0.25;
@@ -64,6 +66,7 @@ export class Store {
     this.presetName = name;
     this.points = PRESETS[name](r).map(p => ({ x: clamp01(p.x), y: clamp01(p.y), c: p.c, test: false }));
     this.split(r);
+    this.initial = { points: clonePts(this.points), presetName: name };
     this.emit();
   }
 
@@ -72,15 +75,37 @@ export class Store {
   }
 
   resplit(): void { this.split(); this.emit(); }
+  /** Restore the last loaded preset or uploaded dataset. */
+  reset(): void {
+    if (!this.initial) return;
+    this.points = clonePts(this.initial.points);
+    this.presetName = this.initial.presetName;
+    this.emit();
+  }
   /** Add a training point; returns it so Undo can take it back. */
-  add(x: number, y: number, c: Label): Point { const p: Point = { x, y, c, test: false }; this.points.push(p); this.emit(); return p; }
+  add(x: number, y: number, c: Label): Point { const p: Point = { x: clamp01(x), y: clamp01(y), c, test: false }; this.points.push(p); this.emit(); return p; }
+  /** Move an existing point (clamped inside the board). */
+  move(index: number, x: number, y: number): void {
+    const p = this.points[index];
+    if (!p) return;
+    p.x = clamp01(x); p.y = clamp01(y);
+    this.emit();
+  }
   /** Take one point out (by identity). Returns false when it was not in the data. */
   remove(p: Point): boolean { const i = this.points.indexOf(p); if (i < 0) return false; this.points.splice(i, 1); this.emit(); return true; }
+  /** Take one point out by index. Returns the removed point or null. */
+  removeAt(index: number): Point | null {
+    if (index < 0 || index >= this.points.length) return null;
+    const [p] = this.points.splice(index, 1);
+    this.emit();
+    return p;
+  }
   /** Replace the data with uploaded points (already scaled to [0, 1]) and make a fresh split. */
   load(points: Sample[], seed: number = randomSeed()): void {
     this.presetName = null;
     this.points = points.map(p => ({ x: p.x, y: p.y, c: p.c, test: false }));
     this.split(rng(seed));
+    this.initial = { points: clonePts(this.points), presetName: null };
     this.emit();
   }
   clear(): void { this.points = []; this.presetName = null; this.emit(); }
