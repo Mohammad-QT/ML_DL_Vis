@@ -93,4 +93,21 @@ describe('RegStore', () => {
       expect(a.test().length).toBeGreaterThan(0);
     }
   });
+
+  it('supports reset, move, and removeAt', () => {
+    const s = new RegStore();
+    s.preset('line', 3);
+    const snap = s.points.map(p => ({ ...p }));
+    const n = snap.length;
+    s.add(0.5, 0.5);
+    expect(s.points).toHaveLength(n + 1);
+    s.move(0, 2, -1);
+    expect(s.points[0].x).toBeLessThanOrEqual(0.985);
+    expect(s.points[0].y).toBeGreaterThanOrEqual(0.015);
+    const removed = s.removeAt(n);
+    expect(removed).not.toBeNull();
+    expect(s.removeAt(999)).toBeNull();
+    s.reset();
+    expect(s.points).toEqual(snap);
+  });
 });
