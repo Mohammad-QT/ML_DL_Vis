@@ -56,6 +56,20 @@ const rail = Astro.slots.has('rail');
     <div class="spacer"></div>
     <slot name="bar" />
     <button class="chip topchip" type="button" data-open-glossary aria-label={t.glossary_btn}>{t.glossary_btn}</button>
+    <button
+      class="iconbtn upd-btn"
+      id="pwa-check-btn"
+      type="button"
+      aria-label={t.pwa_check}
+      title={t.pwa_check}
+      data-ready-tip={t.pwa_ready_tip}
+      data-checking={t.pwa_checking}
+      data-uptodate={t.pwa_uptodate}
+      data-offline={t.pwa_offline}
+    >
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+      <span class="upd-dot" data-upd-dot hidden></span>
+    </button>
     <nav class="seg" aria-label={t.lang_switch}>
       <a href={href('en', path)} hreflang="en" lang="en" class:list={{ on: lang === 'en' }} aria-current={lang === 'en' ? 'true' : undefined}>EN</a>
       <a href={href('ar', path)} hreflang="ar" lang="ar" class:list={{ on: lang === 'ar' }} aria-current={lang === 'ar' ? 'true' : undefined}>ع</a>
@@ -75,6 +89,7 @@ const rail = Astro.slots.has('rail');
   <button class="btn hl small" id="pwa-reload" type="button">{t.pwa_reload}</button>
 </div>
 <script>
+  import { initPwaUpdates } from '../pwaUpdate';
   document.addEventListener('DOMContentLoaded', () => {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches || typeof IntersectionObserver === 'undefined') return;
     const observer = new IntersectionObserver(entries => {
@@ -99,23 +114,9 @@ const rail = Astro.slots.has('rail');
     a.href = a.href.split(/[?#]/)[0] + location.search;
   }));
   // offline app: the service worker exists only in production builds (see integrations/pwa.mjs)
-  // Auto-check for updates on focus/online and prompt to reload when a newer version activates.
-  if ('serviceWorker' in navigator && import.meta.env.PROD) {
-    const hadController = !!navigator.serviceWorker.controller;
-    const bar = document.getElementById('pwa-update');
-    document.getElementById('pwa-reload')?.addEventListener('click', () => location.reload());
-    navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (hadController && bar) bar.hidden = false;
-    });
-    addEventListener('load', () => {
-      navigator.serviceWorker.register(`${import.meta.env.BASE_URL.replace(/\/?$/, '/')}sw.js`).then(reg => {
-        const check = () => reg.update().catch(() => { /* offline: skip */ });
-        document.addEventListener('visibilitychange', () => {
-          if (document.visibilityState === 'visible') check();
-        });
-        addEventListener('online', check);
-      }).catch(() => { /* offline mode is optional */ });
-    });
+  // Auto-check with updateViaCache: 'none', gentle polling, and a manual refresh button with green dot.
+  if (import.meta.env.PROD) {
+    initPwaUpdates({ swUrl: `${import.meta.env.BASE_URL.replace(/\/?$/, '/')}sw.js` });
   }
 </script>
 </body>
