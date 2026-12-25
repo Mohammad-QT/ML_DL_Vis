@@ -43,4 +43,9 @@ it('keeps Simple steps and scenes in sync across both languages', async () => {
   expect(converted.get('lessons/knn.mdx')).toBe('knn');
   expect(converted.get('deep/ann.mdx')).toBe('ann');
   expect(converted.get('deep/cnn.mdx')).toBe('cnn');
+  expect(converted.get('prep/start.mdx')).toBe('start');
+  expect(converted.get('regression/linear.mdx')).toBe('linear');
+  expect(converted.get('regression/multiple.mdx')).toBe('multiple');
+  expect(converted.get('nlp/sentiment.mdx')).toBe('sentiment');
+  expect(converted.size).toBe(39);
 });
