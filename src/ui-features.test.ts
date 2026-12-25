@@ -4,10 +4,11 @@ import { join } from 'node:path';
 import vm from 'node:vm';
 import { readdirSync } from 'node:fs';
 import { parse } from 'yaml';
-import { afterEach, describe, expect, inject, it } from 'vitest';
+import { afterEach, describe, expect, inject, it, vi } from 'vitest';
 import { swSource } from '../integrations/pwa.mjs';
 import { initCheckSteppers } from './checkStepper';
 import { initGlossaryDrawer } from './glossaryDrawer';
+import { initPwaUpdates } from './pwaUpdate';
 
 const siteDir = inject('siteDir');
 const readPage = (path: string) =>
@@ -72,6 +73,8 @@ describe('Built UI features (EN & AR)', () => {
       '[data-role="missions"]',
       '#pwa-update',
       '#pwa-reload',
+      '#pwa-check-btn',
+      '[data-upd-dot][hidden]',
     ]) {
       expect(tree.querySelector(sel), `${prefix}tree ${sel}`).toBeTruthy();
     }
@@ -187,5 +190,67 @@ describe('Check stepper, shuffled quizzes, length balance, and Goal Reached UX',
       }
     }
     expect(biased).toEqual([]);
+  });
+});
+
+describe('PWA update check button & green dot', () => {
+  it('registers with updateViaCache none, checks manually, shows green dot on update, and reloads when ready', async () => {
+    const page = readPage('');
+    document.body.replaceChildren(...page.body.childNodes);
+
+    const listeners = new Map<string, Array<() => void>>();
+    const regUpdate = vi.fn().mockResolvedValue(undefined);
+    const fakeReg = {
+      waiting: null,
+      installing: null,
+      update: regUpdate,
+      addEventListener: vi.fn(),
+    };
+    const register = vi.fn().mockResolvedValue(fakeReg);
+    const fakeSwc = {
+      controller: {},
+      register,
+      addEventListener: (ev: string, fn: () => void) => {
+        const arr = listeners.get(ev) ?? [];
+        arr.push(fn);
+        listeners.set(ev, arr);
+      },
+      removeEventListener: vi.fn(),
+    };
+    Object.defineProperty(navigator, 'serviceWorker', { value: fakeSwc, configurable: true });
+    Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
+
+    const reload = vi.fn();
+    const dispose = initPwaUpdates({ swUrl: '/ML_DL_Vis/sw.js', pollMs: 0, immediate: true, reload });
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(register).toHaveBeenCalledWith('/ML_DL_Vis/sw.js', { updateViaCache: 'none' });
+
+    const btn = document.getElementById('pwa-check-btn') as HTMLButtonElement;
+    const dot = btn.querySelector<HTMLElement>('[data-upd-dot]')!;
+    const bar = document.getElementById('pwa-update')!;
+    const toast = document.getElementById('toast')!;
+
+    expect(dot.hidden).toBe(true);
+    expect(bar.hidden).toBe(true);
+
+    // Manual check with no update shows up-to-date toast
+    btn.click();
+    await new Promise(r => setTimeout(r, 450));
+    expect(regUpdate).toHaveBeenCalledTimes(1);
+    expect(toast.textContent).toBe('You are on the latest version.');
+    expect(dot.hidden).toBe(true);
+
+    // Incoming update activates -> green dot, button highlight, and banner appear
+    for (const fn of listeners.get('controllerchange') ?? []) fn();
+    expect(dot.hidden).toBe(false);
+    expect(bar.hidden).toBe(false);
+    expect(btn.classList.contains('has-update')).toBe(true);
+
+    // Clicking the button when update is ready reloads immediately
+    btn.click();
+    expect(reload).toHaveBeenCalledTimes(1);
+    dispose();
   });
 });
