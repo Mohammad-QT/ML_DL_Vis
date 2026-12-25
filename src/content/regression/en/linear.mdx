@@ -12,6 +12,19 @@ steps:
   - Square each miss so that gaps above and below cannot cancel, then add them up.
   - Tilt and shift the line until that total is as small as it can be. This is “least squares”.
   - Predict a new point by reading the line at its x.
+quick:
+  steps:
+    - "Measure each point's vertical <b>miss</b> from the line"
+    - "<b>Square</b> each miss and add them up"
+    - "Shift the line until that total is smallest"
+    - "<b>Predict</b> a new point by reading its height"
+  caution: "A straight line cannot bend, so check residuals and test R²."
+  scene: linear
+  words:
+    miss: "Vertical misses"
+    squared: "Squared error"
+    best: "Least squares"
+    predict: "Predict y from x"
 caution:
   h: A high R² does not mean the line is right
   p: "R² says how much of the ups and downs the line explains: 1 is perfect, 0 is no better than guessing the average. A line can score well and still be the wrong shape. Look at the curve and the <mark>residuals</mark> too, and always read the <mark>test</mark> R²."

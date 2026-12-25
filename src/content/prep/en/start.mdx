@@ -14,6 +14,20 @@ steps:
   - The tinted areas and the line show what the model predicts for any spot on the board.
   - <b>Filled</b> points are training data. The model learns from these.
   - <b>Ringed</b> points are test data. The model never sees them while learning, so they show how it does on new cases.
+quick:
+  steps:
+    - "Each colour is one <b>class</b> on the board"
+    - "Tinted areas and the <b>line</b> show predictions"
+    - "<b>Filled</b> points train the model"
+    - "<b>Ringed</b> points test it on new cases"
+  caution: "A high train score means little if the ringed test points miss."
+  scene: start
+  words:
+    classA: "Class 0"
+    classB: "Class 1"
+    line: "Decision line"
+    train: "Train"
+    test: "Test"
 caution:
   h: A high train score is not the goal
   p: A model can score 100% on its training points and still fail on new ones. Trust the <mark>test score</mark>. When train is high and test is low, the model memorised instead of learned.

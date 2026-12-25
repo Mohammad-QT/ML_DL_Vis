@@ -10,6 +10,10 @@ const paths = {
   knn: 'learn/3-classification/knn',
   ann: 'learn/8-deep/ann',
   cnn: 'learn/8-deep/cnn',
+  start: 'learn/0-start',
+  linear: 'learn/2-regression/linear',
+  multiple: 'learn/2-regression/multiple',
+  sentiment: 'learn/7-nlp/sentiment',
 };
 const mounted: Array<() => void> = [];
 
@@ -259,6 +263,18 @@ describe('Learn playback on built lesson pages', () => {
     root.classList.remove('on');
     await Promise.resolve();
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('exposes the Go Deeper jump link in Simple mode and reveals all 3 cards in Detailed mode', async () => {
+    const { detailed, radios, root, simple } = await mount('linear', 'en');
+    const jump = root.querySelector<HTMLButtonElement>('[data-switch-detailed]');
+    expect(jump).toBeTruthy();
+    expect(simple.hidden).toBe(false);
+    expect(detailed.hidden).toBe(true);
+    radios[1].click();
+    expect(simple.hidden).toBe(true);
+    expect(detailed.hidden).toBe(false);
+    expect(detailed.querySelectorAll('.deeper-grid .dp-card')).toHaveLength(3);
   });
 
   it.each(Object.keys(paths) as (keyof typeof paths)[])('mounts all four %s frames in English and Arabic', async id => {
