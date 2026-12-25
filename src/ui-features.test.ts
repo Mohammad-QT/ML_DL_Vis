@@ -8,6 +8,7 @@ import { afterEach, describe, expect, inject, it, vi } from 'vitest';
 import { swSource } from '../integrations/pwa.mjs';
 import { initCheckSteppers } from './checkStepper';
 import { initGlossaryDrawer } from './glossaryDrawer';
+import { initLessonTabs, readNavHash } from './lessonNav';
 import { initPlayHelp } from './playHelp';
 import { initPwaUpdates } from './pwaUpdate';
 
@@ -17,6 +18,8 @@ const readPage = (path: string) =>
 
 afterEach(() => {
   document.body.replaceChildren();
+  window.history.replaceState(null, '', '/');
+  vi.restoreAllMocks();
 });
 
 describe('GlossaryDrawer interactions', () => {
@@ -124,23 +127,36 @@ describe('PWA service worker generator & Pyodide worker syntax', () => {
 });
 
 describe('Check stepper, shuffled quizzes, length balance, and Goal Reached UX', () => {
-  it.each(['en', 'ar'] as const)('steps one check item at a time with progress bar and marks dot done (%s)', lang => {
+  it.each(['en', 'ar'] as const)('steps one check item at a time with unified 2-button nav and marks dot done (%s)', lang => {
     const prefix = lang === 'ar' ? 'ar/' : '';
     const page = readPage(`${prefix}learn/3-classification/knn/`);
     document.body.replaceChildren(...page.body.childNodes);
+    const scrollSpy = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    const stopTabs = initLessonTabs();
     initCheckSteppers();
 
-    const stepper = document.querySelector<HTMLElement>('[data-check-stepper]')!;
+    const cards = [...document.querySelectorAll<HTMLElement>('.card')];
+    const checkCard = cards[2];
+    const stepper = checkCard.querySelector<HTMLElement>('[data-check-stepper]')!;
     const slides = [...stepper.querySelectorAll<HTMLElement>('[data-chk-slide]')];
     const dots = [...stepper.querySelectorAll<HTMLButtonElement>('[data-chk-dot]')];
     const fill = stepper.querySelector<HTMLElement>('[data-chk-fill]')!;
     const prev = stepper.querySelector<HTMLButtonElement>('[data-chk-prev]')!;
     const next = stepper.querySelector<HTMLButtonElement>('[data-chk-next]')!;
+    const prevLabel = prev.querySelector<HTMLElement>('[data-chk-prev-label]')!;
+    const nextLabel = next.querySelector<HTMLElement>('[data-chk-next-label]')!;
+
+    // Single unified 2-button bottom nav inside the Check card (no duplicate .navrow outside stepper)
+    expect(checkCard.querySelectorAll(':scope > .navrow')).toHaveLength(0);
+    expect(stepper.querySelectorAll('.chk-nav button')).toHaveLength(2);
 
     expect(slides.length).toBeGreaterThanOrEqual(3);
     expect(dots).toHaveLength(slides.length);
     expect(slides.map(s => !s.hidden)).toEqual(slides.map((_, i) => i === 0));
-    expect(prev.disabled).toBe(true);
+    expect(prev.disabled).toBe(false);
+    expect(prev.dataset.chkAction).toBe('play');
+    expect(prevLabel.textContent).toBe(lang === 'ar' ? 'جرّب' : 'Play');
+    expect(next.dataset.chkAction).toBe('next');
     expect(fill.style.width).toBe(`${Math.round((1 / slides.length) * 100)}%`);
 
     // Answer button order preserved by data-ans indices even after shuffle
@@ -154,11 +170,32 @@ describe('Check stepper, shuffled quizzes, length balance, and Goal Reached UX',
     next.click();
     expect(slides.map(s => !s.hidden)).toEqual(slides.map((_, i) => i === 1));
     expect(prev.disabled).toBe(false);
+    expect(prev.dataset.chkAction).toBe('prev');
+    expect(prevLabel.textContent).toBe(lang === 'ar' ? 'السابق' : 'Previous');
+    expect(window.location.hash).toBe('#step=2&q=1');
+    expect(scrollSpy).toHaveBeenCalledWith(0, 0);
     expect(fill.style.width).toBe(`${Math.round((2 / slides.length) * 100)}%`);
 
+    // Jump to last slide -> right button becomes Code and switches to tab 3
+    dots[slides.length - 1].click();
+    expect(next.dataset.chkAction).toBe('code');
+    expect(nextLabel.textContent).toBe(lang === 'ar' ? 'الكود' : 'Code');
+    scrollSpy.mockClear();
+    next.click();
+    expect(cards[3].classList.contains('on')).toBe(true);
+    expect(window.location.hash).toBe('#step=3');
+    expect(scrollSpy).toHaveBeenCalledWith(0, 0);
+
+    // Return to Check slide 0 -> left button becomes Play and switches to tab 1
+    dots[0].click();
+    expect(prev.dataset.chkAction).toBe('play');
+    scrollSpy.mockClear();
     prev.click();
-    expect(slides[0].hidden).toBe(false);
-    expect(prev.disabled).toBe(true);
+    expect(cards[1].classList.contains('on')).toBe(true);
+    expect(window.location.hash).toBe('#step=1');
+    expect(scrollSpy).toHaveBeenCalledWith(0, 0);
+
+    stopTabs();
   });
 
   it('ships clear Goal Reached bar & banner on Beat-the-score boards without add-point hintbar', () => {
@@ -288,5 +325,81 @@ describe('PlayIntro help button & step-by-step mission track', () => {
       expect(steps[1].classList.contains('upcoming')).toBe(true);
       expect(missions.querySelectorAll('.m-arrow')).toHaveLength(steps.length - 1);
     }
+  });
+});
+
+describe('Lesson tab scroll reset and language-switch state preservation', () => {
+  it('scrolls to top and updates hash when switching from Play to Check', () => {
+    const page = readPage('learn/3-classification/knn/');
+    document.body.replaceChildren(...page.body.childNodes);
+    const scrollSpy = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    const stopTabs = initLessonTabs();
+    initCheckSteppers();
+
+    const tabs = [...document.querySelectorAll<HTMLButtonElement>('.tab')];
+    const cards = [...document.querySelectorAll<HTMLElement>('.card')];
+
+    tabs[1].click();
+    expect(cards[1].classList.contains('on')).toBe(true);
+    expect(window.location.hash).toBe('#step=1');
+    expect(scrollSpy).toHaveBeenCalledWith(0, 0);
+
+    scrollSpy.mockClear();
+    tabs[2].click();
+    expect(cards[2].classList.contains('on')).toBe(true);
+    expect(window.location.hash).toBe('#step=2&q=0');
+    expect(scrollSpy).toHaveBeenCalledWith(0, 0);
+
+    stopTabs();
+  });
+
+  it('restores exact Check slide from #step=2&q=1 without overwriting hash or scrolling', () => {
+    window.history.replaceState(null, '', '/ML_DL_Vis/learn/3-classification/knn/#step=2&q=1');
+    expect(readNavHash()).toEqual({ step: 2, q: 1 });
+
+    const page = readPage('learn/3-classification/knn/');
+    document.body.replaceChildren(...page.body.childNodes);
+    const scrollSpy = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    const stopTabs = initLessonTabs();
+    initCheckSteppers();
+
+    const cards = [...document.querySelectorAll<HTMLElement>('.card')];
+    const slides = [...document.querySelectorAll<HTMLElement>('[data-chk-slide]')];
+    expect(cards[2].classList.contains('on')).toBe(true);
+    expect(slides[1].hidden).toBe(false);
+    expect(slides[0].hidden).toBe(true);
+    expect(window.location.hash).toBe('#step=2&q=1');
+    expect(scrollSpy).not.toHaveBeenCalled();
+
+    stopTabs();
+  });
+
+  it('restores Code tab from #step=3', () => {
+    window.history.replaceState(null, '', '/ML_DL_Vis/learn/3-classification/knn/#step=3');
+    const page = readPage('learn/3-classification/knn/');
+    document.body.replaceChildren(...page.body.childNodes);
+    const stopTabs = initLessonTabs();
+
+    const cards = [...document.querySelectorAll<HTMLElement>('.card')];
+    expect(cards[3].classList.contains('on')).toBe(true);
+    expect(window.location.hash).toBe('#step=3');
+
+    stopTabs();
+  });
+
+  it('keeps both query string and hash when switching language in Base.astro', () => {
+    const baseSrc = readFileSync(join(process.cwd(), 'src', 'layouts', 'Base.astro'), 'utf8');
+    expect(baseSrc).toContain('a.href = a.href.split(/[?#]/)[0] + location.search + location.hash;');
+
+    window.history.replaceState(null, '', '/ML_DL_Vis/compare/?a=knn&b=svm#step=2&q=1');
+    const page = readPage('learn/3-classification/knn/');
+    document.body.replaceChildren(...page.body.childNodes);
+    const arLink = document.querySelector<HTMLAnchorElement>('.seg a[lang="ar"]')!;
+    arLink.addEventListener('click', e => {
+      e.preventDefault();
+      arLink.href = arLink.href.split(/[?#]/)[0] + location.search + location.hash;
+    });
+    arLink.click();
+    expect(arLink.href.endsWith('?a=knn&b=svm#step=2&q=1')).toBe(true);
   });
 });

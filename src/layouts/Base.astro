@@ -109,9 +109,9 @@ const rail = Astro.slots.has('rail');
     try { localStorage.setItem('mlv-theme', next); } catch { /* storage blocked: theme still switches */ }
     dispatchEvent(new Event('themechange'));
   }));
-  // keep page state such as Compare's ?a=&b= when switching language
+  // keep page state (Compare's ?a=&b= and lesson #step=&q=) when switching language
   document.querySelectorAll<HTMLAnchorElement>('.seg a').forEach(a => a.addEventListener('click', () => {
-    a.href = a.href.split(/[?#]/)[0] + location.search;
+    a.href = a.href.split(/[?#]/)[0] + location.search + location.hash;
   }));
   // offline app: the service worker exists only in production builds (see integrations/pwa.mjs)
   // Auto-check with updateViaCache: 'none', gentle polling, and a manual refresh button with green dot.
