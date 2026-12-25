@@ -1,0 +1,66 @@
+---
+// Single-item stepper for the Check tab with progress bar, step dots, and Prev/Next controls.
+import { common, type Lang } from '../i18n/ui';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const c = common[lang];
+---
+<div class="chk-stepper" data-check-stepper data-go-label={c.chk_go}>
+  <div class="chk-head">
+    <div class="chk-top">
+      <span class="label" aria-label={c.chk_progress}>{c.chk_progress}</span>
+      <span class="chk-count mono" data-chk-count dir="ltr">1 / 1</span>
+    </div>
+    <div class="chk-track" aria-hidden="true">
+      <div class="chk-fill" data-chk-fill style="width: 100%"></div>
+    </div>
+    <div class="chk-dots" data-chk-dots role="group" aria-label={c.chk_progress}></div>
+  </div>
+
+  <div class="chk-stage">
+    <slot />
+  </div>
+
+  <div class="chk-nav">
+    <button type="button" class="chip act" data-chk-prev disabled>
+      <span class="arr" aria-hidden="true">←</span> <span>{c.chk_prev}</span>
+    </button>
+    <button type="button" class="chip act" data-chk-next>
+      <span>{c.chk_next}</span> <span class="arr" aria-hidden="true">→</span>
+    </button>
+  </div>
+</div>
+
+<script>
+  import { initCheckSteppers } from '../checkStepper';
+  initCheckSteppers();
+</script>
+
+<style>
+  .chk-stepper { display: grid; gap: 18px; margin-top: 8px; }
+  .chk-head { display: grid; gap: 8px; background: var(--paper); border: 1.5px solid var(--rule); border-radius: 14px; padding: 12px 14px; }
+  .chk-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .chk-top .label { margin: 0; }
+  .chk-count { font-size: 13px; font-weight: 700; color: var(--muted); }
+  .chk-track { height: 7px; border-radius: 99px; background: var(--rule); overflow: hidden; }
+  .chk-fill { height: 100%; border-radius: 99px; background: var(--hl); transition: width .25s ease; }
+  .chk-dots { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chk-dots :global(.chk-dot) {
+    min-width: 32px; height: 32px; padding: 0 8px; border-radius: 9px;
+    border: 1.5px solid var(--rule); background: var(--sheet); color: var(--muted);
+    font: 700 13px var(--mono); cursor: pointer; transition: border-color .15s, background-color .15s, color .15s;
+  }
+  .chk-dots :global(.chk-dot:hover) { border-color: var(--ink); color: var(--ink); }
+  .chk-dots :global(.chk-dot.on) { background: var(--ink); border-color: var(--ink); color: var(--sheet); }
+  .chk-dots :global(.chk-dot.done) { border-color: var(--bad); color: var(--bad); }
+  .chk-dots :global(.chk-dot.done.ok) { border-color: var(--ok); color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, var(--sheet)); }
+  .chk-dots :global(.chk-dot.on.done) { background: var(--ink); color: var(--sheet); border-color: var(--hl); }
+  .chk-stage :global(.chk-slide[hidden]) { display: none; }
+  .chk-stage :global(.chk-slide) { animation: rise .22s ease; }
+  @keyframes rise { from { opacity: 0; transform: translateY(4px); } }
+  .chk-stage :global(.qz) { border-top: 0; padding-top: 0; margin-top: 0; }
+  .chk-stage :global(.chk-slide > h3.display) { margin-top: 0; }
+  .chk-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .chk-nav button::before { display: none; }
+</style>

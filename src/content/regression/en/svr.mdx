@@ -64,9 +64,9 @@ beat:
 quiz:
   - q: You widen the epsilon tube. What happens to the support vectors?
     a:
-      - There are fewer of them, because more points sit inside the tube
-      - There are more of them
-      - Nothing changes
+      - Fewer of them, as more fall inside the tube
+      - More of them, as the margin becomes wider
+      - The same count, since epsilon has no effect
     correct: 0
     right: Right. A point inside the tube gets no weight at all, so a wider tube leaves fewer support vectors and a simpler curve.
     wrong: Not quite. Go to Play, widen the tube and notice how many points it swallows.
@@ -76,9 +76,9 @@ quiz:
       - Epsilon directly sets which points count as misses.
   - q: Why does SVR need StandardScaler on both X and y?
     a:
-      - Because the kernel uses distances in X and the epsilon tube uses width in y
-      - Because SVR only works on integers
-      - It does not — scaling y is optional
+      - Kernel scales X and epsilon tube scales y
+      - SVR accepts only integer inputs and targets
+      - Scaling y is optional and never affects fit
     correct: 0
     right: Right. Without scaling y, a fixed epsilon like 0.1 would be tiny for house prices or huge for probabilities.
     wrong: Not quite. Both the kernel distance (X) and the tube width (y) depend directly on feature scale.

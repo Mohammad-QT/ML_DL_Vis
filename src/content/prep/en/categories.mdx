@@ -44,9 +44,9 @@ ui:
 quiz:
   - q: Label encoding turns France, Germany and Spain into 0, 1 and 2. What problem can this cause?
     a:
-      - The model may treat the countries as ordered, as if Spain > France
-      - The column becomes too long
-      - The countries get deleted
+      - The model treats countries as ranked numbers
+      - The table suddenly gains too many new columns
+      - All rows with text labels get deleted silently
     correct: 0
     right: Right. Numbers have an order and a distance, and countries have neither. That is why we use <mark>one-hot</mark>.
     wrong: Not quite. Go back to Play and read the panel in label mode.

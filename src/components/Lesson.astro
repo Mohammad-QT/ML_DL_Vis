@@ -10,6 +10,7 @@ import PlayIntro from './PlayIntro.astro';
 import LessonHero from './LessonHero.astro';
 import CodeOptions from './CodeOptions.astro';
 import CodeTab from './CodeTab.astro';
+import CheckStepper from './CheckStepper.astro';
 import PartRecap from './PartRecap.astro';
 import NextLesson from './NextLesson.astro';
 import Board from './Board.astro';
@@ -65,42 +66,48 @@ const play = d.play;
   </section>
 
   <section class="sheet card" role="tabpanel">
-    <div class="read">
-      <h2 class="display">{t.quiz_h}</h2>
+    <h2 class="display">{t.quiz_h}</h2>
+    <CheckStepper lang={lang}>
       {d.quiz.map(q => (
-        <div class="qz" data-correct={q.correct}>
-          <p class="q">{q.q}</p>
-          {q.a.map((a, i) => <button class="ans" data-ans={i}><span>{a}</span><span class="tag"></span></button>)}
-          <p class="fb" aria-live="polite" data-fb data-right={q.right} data-wrong={q.wrong} data-why={q.why ? JSON.stringify(q.why) : undefined}></p>
+        <div class="chk-slide" data-chk-slide>
+          <div class="qz read" data-correct={q.correct}>
+            <p class="q">{q.q}</p>
+            {q.a.map((a, i) => <button class="ans" data-ans={i}><span>{a}</span><span class="tag"></span></button>)}
+            <p class="fb" aria-live="polite" data-fb data-right={q.right} data-wrong={q.wrong} data-why={q.why ? JSON.stringify(q.why) : undefined}></p>
+          </div>
         </div>
       ))}
-    </div>
 
-    <h3 class="display">{t.predict_h}</h3>
-    <p class="muted read">{t.predict_p}</p>
-    <div class="predict" data-kind="cls" data-preset={d.predict.preset} data-seed={d.predict.seed} data-correct={d.predict.answer}>
-      <div class="pdata"><Board lang={lang} variant="figure" preset={d.predict.preset} seed={d.predict.seed} height="230px" /></div>
-      <div class="opts">{d.predict.options.map((o, i) => (
-        <button class="opt" data-opt={i} aria-label={name(o)}>
-          <Board lang={lang} model={o as never} variant="figure" preset={d.predict.preset} seed={d.predict.seed} height="150px" cell={4} dot={3} tint={0.22} />
-          <span class="nm"><span class="tag"></span><b>{name(o)}</b></span>
-        </button>
-      ))}</div>
-      <p class="fb" aria-live="polite" data-pfb data-why={d.predict.why}></p>
-      <button class="chip retry-btn" type="button" data-retry hidden>{c.retry_predict}</button>
-    </div>
+      <div class="chk-slide" data-chk-slide>
+        <h3 class="display">{t.predict_h}</h3>
+        <p class="muted read">{t.predict_p}</p>
+        <div class="predict" data-kind="cls" data-preset={d.predict.preset} data-seed={d.predict.seed} data-correct={d.predict.answer}>
+          <div class="pdata"><Board lang={lang} variant="figure" preset={d.predict.preset} seed={d.predict.seed} height="230px" /></div>
+          <div class="opts">{d.predict.options.map((o, i) => (
+            <button class="opt" data-opt={i} aria-label={name(o)}>
+              <Board lang={lang} model={o as never} variant="figure" preset={d.predict.preset} seed={d.predict.seed} height="150px" cell={4} dot={3} tint={0.22} />
+              <span class="nm"><span class="tag"></span><b>{name(o)}</b></span>
+            </button>
+          ))}</div>
+          <p class="fb" aria-live="polite" data-pfb data-why={d.predict.why}></p>
+          <button class="chip retry-btn" type="button" data-retry hidden>{c.retry_predict}</button>
+        </div>
+      </div>
 
-    {d.beat && <>
-      <h3 class="display">{t.beat_h}</h3>
-      <p class="muted read">{t.beat_p}</p>
-      <Board lang={lang} model={d.model as never} preset={d.beat.preset} seed={d.beat.seed} params={{ [paramName]: d.beat.start }} challenge={{ target: d.beat.target }} paramLabel={play.param_label} />
-    </>}
+      {d.beat && (
+        <div class="chk-slide" data-chk-slide>
+          <h3 class="display">{t.beat_h}</h3>
+          <p class="muted read">{t.beat_p}</p>
+          <Board lang={lang} model={d.model as never} preset={d.beat.preset} seed={d.beat.seed} params={{ [paramName]: d.beat.start }} challenge={{ target: d.beat.target }} paramLabel={play.param_label} />
+        </div>
+      )}
+    </CheckStepper>
 
     <div class="navrow"><button class="btn ghost" data-goto="1"><span class="arr">←</span> <span>{t.s2}</span></button><button class="btn" data-goto="3"><span>{t.s4}</span> <span class="arr">→</span></button></div>
   </section>
 
   <section class="sheet card" role="tabpanel">
-    <div class="read">
+    <div class="code-shell">
       <h2 class="display">{t.code_h}</h2>
       <p class="muted">{t.code_p}</p>
       <CodeTab lang={lang} lessonKey={key} code={d.code} colabTry={d.colab_try} />
@@ -130,6 +137,7 @@ const play = d.play;
   .card h2 { font-size: 34px; line-height: 1.1; margin-bottom: 12px; }
   .card h3 { font-size: 21px; margin: 26px 0 10px; }
   .read { max-width: 640px; }
+  .code-shell { max-width: 900px; }
   .read p { margin-bottom: 12px; }
   .card :global(code) { font: 500 .86em var(--mono); background: var(--paper); padding: 1px 6px; border-radius: 5px; }
 

@@ -10,6 +10,7 @@ import PlayIntro from './PlayIntro.astro';
 import LessonHero from './LessonHero.astro';
 import CodeOptions from './CodeOptions.astro';
 import CodeTab from './CodeTab.astro';
+import CheckStepper from './CheckStepper.astro';
 import NextLesson from './NextLesson.astro';
 import Board from './Board.astro';
 import SelDemo from './SelDemo.astro';
@@ -104,21 +105,23 @@ const play = d.play;
   </section>
 
   <section class="sheet card" role="tabpanel">
-    <div class="read">
-      <h2 class="display">{t.quiz_h}</h2>
+    <h2 class="display">{t.quiz_h}</h2>
+    <CheckStepper lang={lang}>
       {d.quiz.map(q => (
-        <div class="qz" data-correct={q.correct}>
-          <p class="q">{q.q}</p>
-          {q.a.map((a, i) => <button class="ans" data-ans={i}><span>{a}</span><span class="tag"></span></button>)}
-          <p class="fb" aria-live="polite" data-fb data-right={q.right} data-wrong={q.wrong} data-why={q.why ? JSON.stringify(q.why) : undefined}></p>
+        <div class="chk-slide" data-chk-slide>
+          <div class="qz read" data-correct={q.correct}>
+            <p class="q">{q.q}</p>
+            {q.a.map((a, i) => <button class="ans" data-ans={i}><span>{a}</span><span class="tag"></span></button>)}
+            <p class="fb" aria-live="polite" data-fb data-right={q.right} data-wrong={q.wrong} data-why={q.why ? JSON.stringify(q.why) : undefined}></p>
+          </div>
         </div>
       ))}
-    </div>
+    </CheckStepper>
     <div class="navrow"><button class="btn ghost" data-goto="1"><span class="arr">←</span> <span>{t.s2}</span></button><button class="btn" data-goto="3"><span>{t.s4}</span> <span class="arr">→</span></button></div>
   </section>
 
   <section class="sheet card" role="tabpanel">
-    <div class="read">
+    <div class="code-shell">
       <h2 class="display">{t.code_h}</h2>
       <p class="muted">{extra === 'q-learning' ? extraText.qCode : pt.code_p}</p>
       <CodeTab lang={lang} lessonKey={key} code={d.code} colabTry={d.colab_try} />
@@ -145,6 +148,7 @@ const play = d.play;
   .card h2 { font-size: 34px; line-height: 1.1; margin-bottom: 12px; }
   .card h3 { font-size: 21px; margin: 26px 0 10px; }
   .read { max-width: 640px; }
+  .code-shell { max-width: 900px; }
   .read p, .read :global(ul) { margin-bottom: 12px; }
   .read :global(ul) { padding-inline-start: 22px; }
   .read :global(li) { margin-bottom: 6px; }
