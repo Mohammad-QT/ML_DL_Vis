@@ -1,6 +1,7 @@
-// Client logic for the Colab-style multi-cell notebook inside CodeTab:
-// syntax-highlighted editable cells, persistent Pyodide session, auto-run-above,
-// Run all, Shift+Enter advance, rich HTML DataFrames, plots, live Play sync, Copy all & Download .py.
+// Client logic for the full-width Colab-style multi-cell notebook inside CodeTab:
+// collapsible step boxes (auto-opening when run), Expand/Collapse all, Run step, Run all,
+// animated loading states, execution duration under [n], Hide/Show output toggle,
+// persistent Pyodide session, live Play-tab sync, Copy all, and Download .py.
 import { resetPythonSession, runPython, stopPython, type StatusPhase } from './pyrunner/client';
 
 const CODE_RULES: Record<string, Array<[string, RegExp, (display: string) => string]>> = {
@@ -49,19 +50,25 @@ function showToast(msg: string) {
 interface CellHandle {
   index: number;
   el: HTMLElement;
+  secEl: HTMLElement | null;
   ta: HTMLTextAreaElement | null;
   pre: HTMLElement | null;
   orig: string;
   cur: string;
   countEl: HTMLElement | null;
+  durEl: HTMLElement | null;
   playBtn: HTMLButtonElement | null;
   outBox: HTMLElement | null;
-  timeEl: HTMLElement | null;
+  outBody: HTMLElement | null;
+  outLabel: HTMLElement | null;
+  toggleOutBtn: HTMLButtonElement | null;
   stdoutEl: HTMLElement | null;
   htmlEl: HTMLElement | null;
   plotsEl: HTMLElement | null;
   stderrEl: HTMLElement | null;
+  resize: () => void;
   render: (code: string) => void;
+  setOutCollapsed: (collapsed: boolean) => void;
   clearOutput: () => void;
 }
 
@@ -81,6 +88,7 @@ export function initCodeTabs() {
     const runAllBtn = wrap.querySelector<HTMLButtonElement>('[data-run-all]');
     const stopBtn = wrap.querySelector<HTMLButtonElement>('[data-stop-py]');
     const resetBtn = wrap.querySelector<HTMLButtonElement>('[data-nb-reset]');
+    const toggleAllBtn = wrap.querySelector<HTMLButtonElement>('[data-nb-toggle-all]');
     const statusEl = wrap.querySelector<HTMLElement>('[data-py-status]');
 
     const labels = {
@@ -92,47 +100,92 @@ export function initCodeTabs() {
       stopped: wrap.dataset.pyStopped ?? 'Stopped.',
       empty: wrap.dataset.pyEmpty ?? 'Finished with no printed output.',
       hint: wrap.dataset.pyHint ?? '',
+      outLabel: wrap.dataset.outLabel ?? 'Output',
+      outHidden: wrap.dataset.outHidden ?? 'Output hidden',
+      hideOut: wrap.dataset.hideOut ?? 'Hide output',
+      showOut: wrap.dataset.showOut ?? 'Show output',
+    };
+
+    const sections = [...wrap.querySelectorAll<HTMLElement>('[data-nb-sec]')];
+    const cellsBySec = new Map<HTMLElement, CellHandle[]>();
+
+    const updateToggleAllLabel = () => {
+      if (!toggleAllBtn || !sections.length) return;
+      const anyClosed = sections.some(s => s.dataset.open !== '1');
+      toggleAllBtn.textContent = anyClosed ? (toggleAllBtn.dataset.expand ?? 'Expand all') : (toggleAllBtn.dataset.collapse ?? 'Collapse all');
+    };
+
+    const setSectionOpen = (sec: HTMLElement | null, open: boolean) => {
+      if (!sec) return;
+      sec.dataset.open = open ? '1' : '0';
+      const btn = sec.querySelector<HTMLButtonElement>('[data-sec-toggle]');
+      const body = sec.querySelector<HTMLElement>('[data-sec-body]');
+      if (btn) btn.setAttribute('aria-expanded', String(open));
+      if (body) body.hidden = !open;
+      if (open) {
+        (cellsBySec.get(sec) ?? []).forEach(c => c.resize());
+      }
+      updateToggleAllLabel();
     };
 
     const cells: CellHandle[] = [...wrap.querySelectorAll<HTMLElement>('[data-nb-cell]')].map((el, index) => {
+      const secEl = el.closest<HTMLElement>('[data-nb-sec]');
       const pre = el.querySelector<HTMLElement>('[data-code-pre]');
       const ta = el.querySelector<HTMLTextAreaElement>('[data-code-ta]');
       const orig = pre?.dataset.rawCode ?? ta?.value ?? '';
       const countEl = el.querySelector<HTMLElement>('[data-cell-count]');
+      const durEl = el.querySelector<HTMLElement>('[data-cell-dur]');
       const playBtn = el.querySelector<HTMLButtonElement>('[data-run-cell]');
       const outBox = el.querySelector<HTMLElement>('[data-cell-out]');
-      const timeEl = el.querySelector<HTMLElement>('[data-cell-time]');
+      const outBody = el.querySelector<HTMLElement>('[data-cell-out-body]');
+      const outLabel = el.querySelector<HTMLElement>('[data-cell-out-label]');
+      const toggleOutBtn = el.querySelector<HTMLButtonElement>('[data-cell-toggle-out]');
       const stdoutEl = el.querySelector<HTMLElement>('[data-cell-stdout]');
       const htmlEl = el.querySelector<HTMLElement>('[data-cell-html]');
       const plotsEl = el.querySelector<HTMLElement>('[data-cell-plots]');
       const stderrEl = el.querySelector<HTMLElement>('[data-cell-stderr]');
 
       const handle: CellHandle = {
-        index, el, ta, pre, orig, cur: orig,
-        countEl, playBtn, outBox, timeEl, stdoutEl, htmlEl, plotsEl, stderrEl,
+        index, el, secEl, ta, pre, orig, cur: orig,
+        countEl, durEl, playBtn, outBox, outBody, outLabel, toggleOutBtn,
+        stdoutEl, htmlEl, plotsEl, stderrEl,
+        resize() {
+          if (!ta) return;
+          ta.style.height = 'auto';
+          const lines = handle.cur.split('\n').length;
+          const h = Math.max(54, ta.scrollHeight || (lines * 21.6 + 26));
+          ta.style.height = `${h}px`;
+          if (pre) pre.style.height = `${h}px`;
+        },
         render(code: string) {
           handle.cur = code;
           if (ta && ta.value !== code) ta.value = code;
           if (pre) pre.innerHTML = highlightPython(code) + (code.endsWith('\n') ? ' ' : '\n');
-          if (ta) {
-            ta.style.height = 'auto';
-            const lines = code.split('\n').length;
-            const h = Math.max(54, ta.scrollHeight || (lines * 21.6 + 24));
-            ta.style.height = `${h}px`;
-            if (pre) pre.style.height = `${h}px`;
-          }
+          handle.resize();
+        },
+        setOutCollapsed(collapsed: boolean) {
+          if (outBody) outBody.hidden = collapsed;
+          if (outLabel) outLabel.textContent = collapsed ? labels.outHidden : labels.outLabel;
+          if (toggleOutBtn) toggleOutBtn.textContent = collapsed ? labels.showOut : labels.hideOut;
         },
         clearOutput() {
           if (outBox) outBox.hidden = true;
-          if (timeEl) timeEl.textContent = '';
+          handle.setOutCollapsed(false);
           if (stdoutEl) { stdoutEl.textContent = ''; stdoutEl.hidden = true; }
           if (htmlEl) { htmlEl.replaceChildren(); htmlEl.hidden = true; }
           if (plotsEl) { plotsEl.replaceChildren(); plotsEl.hidden = true; }
           if (stderrEl) { stderrEl.textContent = ''; stderrEl.hidden = true; }
           if (countEl) countEl.textContent = '[ ]';
+          if (durEl) { durEl.textContent = ''; durEl.hidden = true; }
           el.classList.remove('running', 'err');
         },
       };
+
+      if (secEl) {
+        const list = cellsBySec.get(secEl) ?? [];
+        list.push(handle);
+        cellsBySec.set(secEl, list);
+      }
 
       handle.render(orig);
 
@@ -155,7 +208,11 @@ export function initCodeTabs() {
         } else if (ev.shiftKey && ev.key === 'Enter' && !unsupported) {
           ev.preventDefault();
           void runUpTo(index).then(() => {
-            cells[index + 1]?.ta?.focus();
+            const next = cells[index + 1];
+            if (next) {
+              setSectionOpen(next.secEl, true);
+              next.ta?.focus();
+            }
           });
         } else if ((ev.ctrlKey || ev.metaKey) && ev.key === 'Enter' && !unsupported) {
           ev.preventDefault();
@@ -163,6 +220,9 @@ export function initCodeTabs() {
         }
       });
 
+      toggleOutBtn?.addEventListener('click', () => {
+        handle.setOutCollapsed(!outBody?.hidden);
+      });
       el.querySelector('[data-cell-clear]')?.addEventListener('click', () => handle.clearOutput());
       playBtn?.addEventListener('click', () => void runUpTo(index));
 
@@ -174,24 +234,54 @@ export function initCodeTabs() {
     let busy = false;
     let aborted = false;
 
+    const refreshSectionStatus = (sec: HTMLElement | null) => {
+      if (!sec) return;
+      const secCells = cellsBySec.get(sec) ?? [];
+      const st = sec.querySelector<HTMLElement>('[data-sec-status]');
+      if (!secCells.length || !st) return;
+      const anyErr = secCells.some(c => c.el.classList.contains('err'));
+      const allRan = secCells.every(c => ranSet.has(c.index));
+      sec.classList.toggle('err', anyErr);
+      sec.classList.toggle('done', !anyErr && allRan);
+      st.textContent = anyErr ? '!' : allRan ? '✓' : '';
+    };
+
     const setStatus = (text: string) => { if (statusEl) statusEl.textContent = text; };
     const setBusy = (on: boolean) => {
       busy = on;
       if (runAllBtn) runAllBtn.disabled = on;
       if (stopBtn) stopBtn.hidden = !on;
       for (const c of cells) if (c.playBtn) c.playBtn.disabled = on;
+      wrap.querySelectorAll<HTMLButtonElement>('[data-run-sec]').forEach(b => (b.disabled = on));
     };
 
+    // Section toggle buttons
+    sections.forEach(sec => {
+      sec.querySelector('[data-sec-toggle]')?.addEventListener('click', () => {
+        setSectionOpen(sec, sec.dataset.open !== '1');
+      });
+    });
+
+    toggleAllBtn?.addEventListener('click', () => {
+      const anyClosed = sections.some(s => s.dataset.open !== '1');
+      sections.forEach(s => setSectionOpen(s, anyClosed));
+    });
+
+    updateToggleAllLabel();
+
     const runSingle = async (cell: CellHandle, resetSession: boolean): Promise<boolean> => {
+      setSectionOpen(cell.secEl, true);
       cell.el.classList.add('running');
       cell.el.classList.remove('err');
+      cell.secEl?.classList.add('running');
       if (cell.countEl) cell.countEl.textContent = '[*]';
+      if (cell.durEl) { cell.durEl.textContent = ''; cell.durEl.hidden = true; }
       if (cell.outBox) cell.outBox.hidden = false;
+      cell.setOutCollapsed(false);
       if (cell.stdoutEl) { cell.stdoutEl.textContent = ''; cell.stdoutEl.hidden = true; }
       if (cell.htmlEl) { cell.htmlEl.replaceChildren(); cell.htmlEl.hidden = true; }
       if (cell.plotsEl) { cell.plotsEl.replaceChildren(); cell.plotsEl.hidden = true; }
       if (cell.stderrEl) { cell.stderrEl.textContent = ''; cell.stderrEl.hidden = true; }
-      if (cell.timeEl) cell.timeEl.textContent = '';
 
       setStatus(labels.runningCell.replace('{n}', String(cell.index + 1)).replace('{total}', String(cells.length)));
 
@@ -216,11 +306,14 @@ export function initCodeTabs() {
         ranSet.add(cell.index);
         if (cell.countEl) cell.countEl.textContent = `[${execCounter}]`;
         cell.el.classList.remove('running');
+        cell.secEl?.classList.remove('running');
 
         const secs = (res.durationMs / 1000).toFixed(res.durationMs < 10000 ? 2 : 1);
-        const doneMsg = labels.done.replace('{s}', secs);
-        if (cell.timeEl) cell.timeEl.textContent = doneMsg;
-        setStatus(doneMsg);
+        if (cell.durEl) {
+          cell.durEl.textContent = `${secs}s`;
+          cell.durEl.hidden = false;
+        }
+        setStatus(labels.done.replace('{s}', secs));
 
         const hasOut = Boolean(res.stdout.trim());
         const hasHtml = Boolean(res.html.trim());
@@ -248,13 +341,12 @@ export function initCodeTabs() {
           cell.stderrEl.textContent = errText;
           cell.stderrEl.hidden = false;
         }
-        if (res.error) {
-          cell.el.classList.add('err');
-          return false;
-        }
-        return true;
+        if (res.error) cell.el.classList.add('err');
+        refreshSectionStatus(cell.secEl);
+        return !res.error;
       } catch (err) {
         cell.el.classList.remove('running');
+        cell.secEl?.classList.remove('running');
         if (cell.countEl) cell.countEl.textContent = '[ ]';
         if ((err as { name?: string })?.name === 'AbortError') {
           setStatus(labels.stopped);
@@ -262,6 +354,7 @@ export function initCodeTabs() {
           cell.stderrEl.textContent = err instanceof Error ? err.message : String(err);
           cell.stderrEl.hidden = false;
           cell.el.classList.add('err');
+          refreshSectionStatus(cell.secEl);
         }
         return false;
       }
@@ -285,12 +378,27 @@ export function initCodeTabs() {
       }
     };
 
+    const runSection = async (sec: HTMLElement) => {
+      const indices: number[] = JSON.parse(sec.dataset.codeIndices ?? '[]');
+      if (!indices.length || unsupported || busy) return;
+      setSectionOpen(sec, true);
+      await runUpTo(indices[indices.length - 1]);
+    };
+
+    wrap.querySelectorAll<HTMLButtonElement>('[data-run-sec]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const sec = btn.closest<HTMLElement>('[data-nb-sec]');
+        if (sec) void runSection(sec);
+      });
+    });
+
     const runAll = async () => {
       if (unsupported || busy || !cells.length) return;
       aborted = false;
       ranSet.clear();
       execCounter = 0;
       for (const c of cells) c.clearOutput();
+      for (const s of sections) { s.classList.remove('done', 'err', 'running'); const st = s.querySelector('[data-sec-status]'); if (st) st.textContent = ''; }
       setBusy(true);
       try {
         for (let i = 0; i < cells.length; i++) {
@@ -310,6 +418,7 @@ export function initCodeTabs() {
       setBusy(false);
       setStatus(labels.stopped);
       for (const c of cells) c.el.classList.remove('running');
+      for (const s of sections) s.classList.remove('running');
     });
 
     resetBtn?.addEventListener('click', () => {
@@ -319,6 +428,12 @@ export function initCodeTabs() {
       for (const c of cells) {
         c.render(c.orig);
         c.clearOutput();
+      }
+      for (const s of sections) {
+        s.classList.remove('done', 'err', 'running');
+        const st = s.querySelector('[data-sec-status]');
+        if (st) st.textContent = '';
+        setSectionOpen(s, false);
       }
       if (syncBadge) syncBadge.hidden = true;
       resetPythonSession();
@@ -366,6 +481,7 @@ export function initCodeTabs() {
           if (key === paramName && re.test(updated)) updated = updated.replace(re, rep(display));
         }
         if (updated !== c.cur) {
+          setSectionOpen(c.secEl, true);
           c.render(updated);
           changedAny = true;
         }

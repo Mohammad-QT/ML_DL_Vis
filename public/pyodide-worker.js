@@ -262,36 +262,27 @@ def _patch_io():
 def _style_mpl():
     if "matplotlib" not in _mlv_pkg_set and "matplotlib" not in sys.modules:
         return
+    import warnings as _warnings
+    _warnings.filterwarnings("ignore", message=".*FigureCanvasAgg.*")
     import matplotlib as _mpl
     _mpl.use("Agg", force=True)
     import matplotlib.pyplot as _plt
-    if _mlv_theme == "dark":
-        _plt.rcParams.update({
-            "figure.facecolor": "#142029",
-            "axes.facecolor": "#0d161e",
-            "axes.edgecolor": "#2d4354",
-            "axes.labelcolor": "#e3ebf0",
-            "text.color": "#e3ebf0",
-            "xtick.color": "#8b9ead",
-            "ytick.color": "#8b9ead",
-            "grid.color": "#233442",
-            "legend.facecolor": "#142029",
-            "legend.edgecolor": "#233442",
-        })
-    else:
-        _plt.rcParams.update({
-            "figure.facecolor": "#ffffff",
-            "axes.facecolor": "#f7faf9",
-            "axes.edgecolor": "#c2d0ca",
-            "axes.labelcolor": "#15202b",
-            "text.color": "#15202b",
-            "xtick.color": "#566773",
-            "ytick.color": "#566773",
-            "grid.color": "#d3ded9",
-            "legend.facecolor": "#ffffff",
-            "legend.edgecolor": "#d3ded9",
-        })
-    _plt.rcParams.update({"axes.grid": True, "grid.alpha": 0.45, "figure.dpi": 110})
+    _plt.show = lambda *a, **kw: None
+    _plt.rcParams.update({
+        "figure.facecolor": "#f6faf8",
+        "axes.facecolor": "#ffffff",
+        "axes.edgecolor": "#c2d0ca",
+        "axes.labelcolor": "#15202b",
+        "text.color": "#15202b",
+        "xtick.color": "#566773",
+        "ytick.color": "#566773",
+        "grid.color": "#d3ded9",
+        "legend.facecolor": "#ffffff",
+        "legend.edgecolor": "#d3ded9",
+        "axes.grid": True,
+        "grid.alpha": 0.45,
+        "figure.dpi": 110,
+    })
 
 _patch_io()
 _style_mpl()
