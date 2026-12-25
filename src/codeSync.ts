@@ -1,7 +1,7 @@
-// Client logic for CodeTab: editable highlighted Python editor, Play-tab live sync,
-// copy/explain/setup/download-.py controls, and one-click Pyodide execution.
-import { runPython, stopPython, type StatusPhase } from './pyrunner/client';
-import { getPyPreset } from './pyrunner/presets';
+// Client logic for the Colab-style multi-cell notebook inside CodeTab:
+// syntax-highlighted editable cells, persistent Pyodide session, auto-run-above,
+// Run all, Shift+Enter advance, rich HTML DataFrames, plots, live Play sync, Copy all & Download .py.
+import { resetPythonSession, runPython, stopPython, type StatusPhase } from './pyrunner/client';
 
 const CODE_RULES: Record<string, Array<[string, RegExp, (display: string) => string]>> = {
   knn: [['k', /n_neighbors=\d+/, d => `n_neighbors=${d}`]],
@@ -46,76 +46,296 @@ function showToast(msg: string) {
   setTimeout(() => toast.classList.remove('show'), 1800);
 }
 
+interface CellHandle {
+  index: number;
+  el: HTMLElement;
+  ta: HTMLTextAreaElement | null;
+  pre: HTMLElement | null;
+  orig: string;
+  cur: string;
+  countEl: HTMLElement | null;
+  playBtn: HTMLButtonElement | null;
+  outBox: HTMLElement | null;
+  timeEl: HTMLElement | null;
+  stdoutEl: HTMLElement | null;
+  htmlEl: HTMLElement | null;
+  plotsEl: HTMLElement | null;
+  stderrEl: HTMLElement | null;
+  render: (code: string) => void;
+  clearOutput: () => void;
+}
+
 export function initCodeTabs() {
   document.querySelectorAll<HTMLElement>('[data-code-wrap]').forEach(wrap => {
     if (wrap.dataset.pyInit === '1') return;
     wrap.dataset.pyInit = '1';
 
-    const pre = wrap.querySelector<HTMLElement>('[data-code-pre]');
-    const ta = wrap.querySelector<HTMLTextAreaElement>('[data-code-ta]');
-    const origCode = pre?.dataset.rawCode ?? ta?.value ?? '';
-    let curCode = origCode;
     const lessonKey = wrap.dataset.lessonKey ?? '';
     const baseUrl = (wrap.dataset.base ?? '/').replace(/\/?$/, '/');
     const copiedMsg = wrap.dataset.copied ?? 'Copied';
-    const syncBadge = wrap.querySelector<HTMLElement>('[data-sync-badge]');
-    const syncReset = wrap.querySelector<HTMLElement>('[data-sync-reset]');
+    const packages: string[] = JSON.parse(wrap.dataset.packages ?? '[]');
+    const datasets: string[] = JSON.parse(wrap.dataset.datasets ?? '[]');
+    const unsupported = wrap.dataset.unsupported === '1';
 
-    const renderCode = (code: string, fromSync = false) => {
-      curCode = code;
-      if (ta && ta.value !== code) ta.value = code;
-      if (pre) {
-        // Trailing newline keeps <pre> height in sync with <textarea> when the last line is empty.
-        pre.innerHTML = highlightPython(code) + (code.endsWith('\n') ? ' ' : '\n');
-      }
-      if (ta) {
-        ta.style.height = 'auto';
-        const h = Math.max(96, ta.scrollHeight || (code.split('\n').length * 22.4 + 34));
-        ta.style.height = `${h}px`;
-        if (pre) pre.style.height = `${h}px`;
-      }
-      if (syncReset) syncReset.hidden = code === origCode;
-      if (!fromSync && code === origCode && syncBadge) syncBadge.hidden = true;
+    const syncBadge = wrap.querySelector<HTMLElement>('[data-sync-badge]');
+    const runAllBtn = wrap.querySelector<HTMLButtonElement>('[data-run-all]');
+    const stopBtn = wrap.querySelector<HTMLButtonElement>('[data-stop-py]');
+    const resetBtn = wrap.querySelector<HTMLButtonElement>('[data-nb-reset]');
+    const statusEl = wrap.querySelector<HTMLElement>('[data-py-status]');
+
+    const labels = {
+      boot: wrap.dataset.pyBoot ?? 'Starting Python…',
+      pkgs: wrap.dataset.pyPkgs ?? 'Loading {p}…',
+      running: wrap.dataset.pyRunning ?? 'Running…',
+      runningCell: wrap.dataset.nbRunningCell ?? 'Running cell {n}/{total}…',
+      done: wrap.dataset.pyDone ?? 'Done in {s}s',
+      stopped: wrap.dataset.pyStopped ?? 'Stopped.',
+      empty: wrap.dataset.pyEmpty ?? 'Finished with no printed output.',
+      hint: wrap.dataset.pyHint ?? '',
     };
 
-    renderCode(origCode);
+    const cells: CellHandle[] = [...wrap.querySelectorAll<HTMLElement>('[data-nb-cell]')].map((el, index) => {
+      const pre = el.querySelector<HTMLElement>('[data-code-pre]');
+      const ta = el.querySelector<HTMLTextAreaElement>('[data-code-ta]');
+      const orig = pre?.dataset.rawCode ?? ta?.value ?? '';
+      const countEl = el.querySelector<HTMLElement>('[data-cell-count]');
+      const playBtn = el.querySelector<HTMLButtonElement>('[data-run-cell]');
+      const outBox = el.querySelector<HTMLElement>('[data-cell-out]');
+      const timeEl = el.querySelector<HTMLElement>('[data-cell-time]');
+      const stdoutEl = el.querySelector<HTMLElement>('[data-cell-stdout]');
+      const htmlEl = el.querySelector<HTMLElement>('[data-cell-html]');
+      const plotsEl = el.querySelector<HTMLElement>('[data-cell-plots]');
+      const stderrEl = el.querySelector<HTMLElement>('[data-cell-stderr]');
 
-    ta?.addEventListener('input', () => {
-      renderCode(ta.value);
+      const handle: CellHandle = {
+        index, el, ta, pre, orig, cur: orig,
+        countEl, playBtn, outBox, timeEl, stdoutEl, htmlEl, plotsEl, stderrEl,
+        render(code: string) {
+          handle.cur = code;
+          if (ta && ta.value !== code) ta.value = code;
+          if (pre) pre.innerHTML = highlightPython(code) + (code.endsWith('\n') ? ' ' : '\n');
+          if (ta) {
+            ta.style.height = 'auto';
+            const lines = code.split('\n').length;
+            const h = Math.max(54, ta.scrollHeight || (lines * 21.6 + 24));
+            ta.style.height = `${h}px`;
+            if (pre) pre.style.height = `${h}px`;
+          }
+        },
+        clearOutput() {
+          if (outBox) outBox.hidden = true;
+          if (timeEl) timeEl.textContent = '';
+          if (stdoutEl) { stdoutEl.textContent = ''; stdoutEl.hidden = true; }
+          if (htmlEl) { htmlEl.replaceChildren(); htmlEl.hidden = true; }
+          if (plotsEl) { plotsEl.replaceChildren(); plotsEl.hidden = true; }
+          if (stderrEl) { stderrEl.textContent = ''; stderrEl.hidden = true; }
+          if (countEl) countEl.textContent = '[ ]';
+          el.classList.remove('running', 'err');
+        },
+      };
+
+      handle.render(orig);
+
+      ta?.addEventListener('input', () => handle.render(ta.value));
+      ta?.addEventListener('scroll', () => {
+        if (pre) {
+          pre.scrollLeft = ta.scrollLeft;
+          pre.scrollTop = ta.scrollTop;
+        }
+      });
+      ta?.addEventListener('keydown', ev => {
+        if (ev.key === 'Tab') {
+          ev.preventDefault();
+          const start = ta.selectionStart;
+          const end = ta.selectionEnd;
+          const next = ta.value.slice(0, start) + '    ' + ta.value.slice(end);
+          ta.value = next;
+          ta.selectionStart = ta.selectionEnd = start + 4;
+          handle.render(next);
+        } else if (ev.shiftKey && ev.key === 'Enter' && !unsupported) {
+          ev.preventDefault();
+          void runUpTo(index).then(() => {
+            cells[index + 1]?.ta?.focus();
+          });
+        } else if ((ev.ctrlKey || ev.metaKey) && ev.key === 'Enter' && !unsupported) {
+          ev.preventDefault();
+          void runUpTo(index);
+        }
+      });
+
+      el.querySelector('[data-cell-clear]')?.addEventListener('click', () => handle.clearOutput());
+      playBtn?.addEventListener('click', () => void runUpTo(index));
+
+      return handle;
     });
 
-    ta?.addEventListener('scroll', () => {
-      if (pre) {
-        pre.scrollLeft = ta.scrollLeft;
-        pre.scrollTop = ta.scrollTop;
+    const ranSet = new Set<number>();
+    let execCounter = 0;
+    let busy = false;
+    let aborted = false;
+
+    const setStatus = (text: string) => { if (statusEl) statusEl.textContent = text; };
+    const setBusy = (on: boolean) => {
+      busy = on;
+      if (runAllBtn) runAllBtn.disabled = on;
+      if (stopBtn) stopBtn.hidden = !on;
+      for (const c of cells) if (c.playBtn) c.playBtn.disabled = on;
+    };
+
+    const runSingle = async (cell: CellHandle, resetSession: boolean): Promise<boolean> => {
+      cell.el.classList.add('running');
+      cell.el.classList.remove('err');
+      if (cell.countEl) cell.countEl.textContent = '[*]';
+      if (cell.outBox) cell.outBox.hidden = false;
+      if (cell.stdoutEl) { cell.stdoutEl.textContent = ''; cell.stdoutEl.hidden = true; }
+      if (cell.htmlEl) { cell.htmlEl.replaceChildren(); cell.htmlEl.hidden = true; }
+      if (cell.plotsEl) { cell.plotsEl.replaceChildren(); cell.plotsEl.hidden = true; }
+      if (cell.stderrEl) { cell.stderrEl.textContent = ''; cell.stderrEl.hidden = true; }
+      if (cell.timeEl) cell.timeEl.textContent = '';
+
+      setStatus(labels.runningCell.replace('{n}', String(cell.index + 1)).replace('{total}', String(cells.length)));
+
+      const onStatus = (phase: StatusPhase, detail?: string) => {
+        if (phase === 'boot') setStatus(labels.boot);
+        else if (phase === 'packages') setStatus(labels.pkgs.replace('{p}', detail ?? ''));
+        else setStatus(labels.runningCell.replace('{n}', String(cell.index + 1)).replace('{total}', String(cells.length)));
+      };
+
+      const theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+      try {
+        const res = await runPython({
+          code: cell.cur,
+          packages,
+          datasets,
+          baseUrl,
+          theme,
+          resetSession,
+        }, onStatus);
+
+        execCounter++;
+        ranSet.add(cell.index);
+        if (cell.countEl) cell.countEl.textContent = `[${execCounter}]`;
+        cell.el.classList.remove('running');
+
+        const secs = (res.durationMs / 1000).toFixed(res.durationMs < 10000 ? 2 : 1);
+        const doneMsg = labels.done.replace('{s}', secs);
+        if (cell.timeEl) cell.timeEl.textContent = doneMsg;
+        setStatus(doneMsg);
+
+        const hasOut = Boolean(res.stdout.trim());
+        const hasHtml = Boolean(res.html.trim());
+        const hasPlots = res.plots.length > 0;
+        const errText = [res.stderr.trim(), res.error?.trim()].filter(Boolean).join('\n');
+
+        if (cell.stdoutEl) {
+          cell.stdoutEl.textContent = hasOut ? res.stdout : (!hasHtml && !hasPlots && !errText ? labels.empty : '');
+          cell.stdoutEl.hidden = !cell.stdoutEl.textContent;
+        }
+        if (cell.htmlEl && hasHtml) {
+          cell.htmlEl.innerHTML = res.html;
+          cell.htmlEl.hidden = false;
+        }
+        if (cell.plotsEl && hasPlots) {
+          cell.plotsEl.replaceChildren(...res.plots.map((b64, i) => {
+            const img = document.createElement('img');
+            img.src = `data:image/png;base64,${b64}`;
+            img.alt = `Cell ${cell.index + 1} plot ${i + 1}`;
+            return img;
+          }));
+          cell.plotsEl.hidden = false;
+        }
+        if (cell.stderrEl && errText) {
+          cell.stderrEl.textContent = errText;
+          cell.stderrEl.hidden = false;
+        }
+        if (res.error) {
+          cell.el.classList.add('err');
+          return false;
+        }
+        return true;
+      } catch (err) {
+        cell.el.classList.remove('running');
+        if (cell.countEl) cell.countEl.textContent = '[ ]';
+        if ((err as { name?: string })?.name === 'AbortError') {
+          setStatus(labels.stopped);
+        } else if (cell.stderrEl) {
+          cell.stderrEl.textContent = err instanceof Error ? err.message : String(err);
+          cell.stderrEl.hidden = false;
+          cell.el.classList.add('err');
+        }
+        return false;
       }
+    };
+
+    const runUpTo = async (targetIdx: number) => {
+      if (unsupported || busy || !cells.length) return;
+      aborted = false;
+      setBusy(true);
+      try {
+        for (let i = 0; i < targetIdx; i++) {
+          if (aborted) return;
+          if (!ranSet.has(i)) {
+            const ok = await runSingle(cells[i], false);
+            if (!ok) return;
+          }
+        }
+        if (!aborted) await runSingle(cells[targetIdx], false);
+      } finally {
+        setBusy(false);
+      }
+    };
+
+    const runAll = async () => {
+      if (unsupported || busy || !cells.length) return;
+      aborted = false;
+      ranSet.clear();
+      execCounter = 0;
+      for (const c of cells) c.clearOutput();
+      setBusy(true);
+      try {
+        for (let i = 0; i < cells.length; i++) {
+          if (aborted) return;
+          const ok = await runSingle(cells[i], i === 0);
+          if (!ok) return;
+        }
+      } finally {
+        setBusy(false);
+      }
+    };
+
+    runAllBtn?.addEventListener('click', () => void runAll());
+    stopBtn?.addEventListener('click', () => {
+      aborted = true;
+      stopPython();
+      setBusy(false);
+      setStatus(labels.stopped);
+      for (const c of cells) c.el.classList.remove('running');
     });
 
-    ta?.addEventListener('keydown', ev => {
-      if (ev.key === 'Tab') {
-        ev.preventDefault();
-        const start = ta.selectionStart;
-        const end = ta.selectionEnd;
-        const next = ta.value.slice(0, start) + '    ' + ta.value.slice(end);
-        ta.value = next;
-        ta.selectionStart = ta.selectionEnd = start + 4;
-        renderCode(next);
-      } else if ((ev.ctrlKey || ev.metaKey) && ev.key === 'Enter') {
-        ev.preventDefault();
-        runBtn?.click();
+    resetBtn?.addEventListener('click', () => {
+      aborted = true;
+      ranSet.clear();
+      execCounter = 0;
+      for (const c of cells) {
+        c.render(c.orig);
+        c.clearOutput();
       }
+      if (syncBadge) syncBadge.hidden = true;
+      resetPythonSession();
+      setStatus(labels.hint);
     });
+
+    const combinedCode = () =>
+      cells.map((c, i) => `# %% Cell ${i + 1}\n${c.cur}`).join('\n\n') + '\n';
 
     wrap.querySelector('[data-copy-code]')?.addEventListener('click', async () => {
-      try { await navigator.clipboard.writeText(curCode); } catch { /* ignore */ }
+      try { await navigator.clipboard.writeText(combinedCode()); } catch { /* ignore */ }
       showToast(copiedMsg);
     });
 
     wrap.querySelector('[data-download-py]')?.addEventListener('click', () => {
-      const preset = getPyPreset(lessonKey);
       const id = lessonKey.split('/').pop() || 'lesson';
-      const content = preset.prelude.trim() ? `${preset.prelude.trim()}\n\n${curCode.trim()}\n` : `${curCode.trim()}\n`;
-      const blob = new Blob([content], { type: 'text/x-python;charset=utf-8' });
+      const blob = new Blob([combinedCode()], { type: 'text/x-python;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -135,150 +355,22 @@ export function initCodeTabs() {
       explainBtn.textContent = open ? (explainBtn.dataset.hideLabel ?? 'Hide') : (explainBtn.dataset.showLabel ?? 'Explain');
     });
 
-    const setupBtn = wrap.querySelector<HTMLElement>('[data-toggle-setup]');
-    const setupBox = wrap.querySelector<HTMLElement>('[data-setup-box]');
-    setupBtn?.addEventListener('click', () => {
-      if (!setupBox) return;
-      const open = setupBox.hidden;
-      setupBox.hidden = !open;
-      setupBtn.textContent = open ? (setupBtn.dataset.hideLabel ?? 'Hide setup') : (setupBtn.dataset.showLabel ?? 'Show setup');
-    });
-
     document.addEventListener('mlv:paramchange', (ev: Event) => {
-      if (!origCode) return;
       const { model, paramName, display } = (ev as CustomEvent<{ model: string; paramName: string; display: string }>).detail;
       const rules = CODE_RULES[model];
       if (!rules) return;
-      let updated = curCode;
-      for (const [key, re, rep] of rules) {
-        if (key === paramName && re.test(updated)) updated = updated.replace(re, rep(display));
+      let changedAny = false;
+      for (const c of cells) {
+        let updated = c.cur;
+        for (const [key, re, rep] of rules) {
+          if (key === paramName && re.test(updated)) updated = updated.replace(re, rep(display));
+        }
+        if (updated !== c.cur) {
+          c.render(updated);
+          changedAny = true;
+        }
       }
-      if (updated !== curCode) {
-        renderCode(updated, true);
-        if (syncBadge) syncBadge.hidden = false;
-        if (syncReset) syncReset.hidden = false;
-      }
-    });
-
-    syncReset?.addEventListener('click', () => {
-      renderCode(origCode);
-      if (syncBadge) syncBadge.hidden = true;
-      syncReset.hidden = true;
-    });
-
-    // In-browser Python execution
-    const runBtn = wrap.querySelector<HTMLButtonElement>('[data-run-py]');
-    const stopBtn = wrap.querySelector<HTMLButtonElement>('[data-stop-py]');
-    const statusEl = wrap.querySelector<HTMLElement>('[data-py-status]');
-    const outBox = wrap.querySelector<HTMLElement>('[data-py-out]');
-    const outTime = wrap.querySelector<HTMLElement>('[data-py-time]');
-    const stdoutEl = wrap.querySelector<HTMLElement>('[data-py-stdout]');
-    const stderrEl = wrap.querySelector<HTMLElement>('[data-py-stderr]');
-    const plotsEl = wrap.querySelector<HTMLElement>('[data-py-plots]');
-    const clearBtn = wrap.querySelector<HTMLElement>('[data-py-clear]');
-
-    const labels = {
-      boot: wrap.dataset.pyBoot ?? 'Starting Python…',
-      pkgs: wrap.dataset.pyPkgs ?? 'Loading {p}…',
-      running: wrap.dataset.pyRunning ?? 'Running…',
-      done: wrap.dataset.pyDone ?? 'Done in {s}s',
-      stopped: wrap.dataset.pyStopped ?? 'Stopped.',
-      empty: wrap.dataset.pyEmpty ?? 'Finished with no printed output.',
-      hint: wrap.dataset.pyHint ?? '',
-    };
-
-    const setBusy = (busy: boolean) => {
-      if (runBtn) runBtn.disabled = busy;
-      if (stopBtn) stopBtn.hidden = !busy;
-    };
-
-    const setStatus = (text: string) => {
-      if (statusEl) statusEl.textContent = text;
-    };
-
-    clearBtn?.addEventListener('click', () => {
-      if (outBox) outBox.hidden = true;
-      if (stdoutEl) { stdoutEl.textContent = ''; stdoutEl.hidden = true; }
-      if (stderrEl) { stderrEl.textContent = ''; stderrEl.hidden = true; }
-      if (plotsEl) { plotsEl.replaceChildren(); plotsEl.hidden = true; }
-      if (outTime) outTime.textContent = '';
-      setStatus(labels.hint);
-    });
-
-    stopBtn?.addEventListener('click', () => {
-      stopPython();
-      setBusy(false);
-      setStatus(labels.stopped);
-    });
-
-    runBtn?.addEventListener('click', async () => {
-      const preset = getPyPreset(lessonKey);
-      if (preset.unsupported) return;
-      setBusy(true);
-      setStatus(labels.boot);
-      if (outBox) outBox.hidden = false;
-      if (stdoutEl) { stdoutEl.textContent = ''; stdoutEl.hidden = true; }
-      if (stderrEl) { stderrEl.textContent = ''; stderrEl.hidden = true; }
-      if (plotsEl) { plotsEl.replaceChildren(); plotsEl.hidden = true; }
-      if (outTime) outTime.textContent = '';
-
-      const onStatus = (phase: StatusPhase, detail?: string) => {
-        if (phase === 'boot') setStatus(labels.boot);
-        else if (phase === 'packages') setStatus(labels.pkgs.replace('{p}', detail ?? ''));
-        else setStatus(labels.running);
-      };
-
-      const theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
-      try {
-        const res = await runPython({
-          code: curCode,
-          prelude: preset.prelude,
-          epilogue: preset.epilogue,
-          packages: preset.packages,
-          datasets: preset.datasets,
-          baseUrl,
-          theme,
-        }, onStatus);
-
-        const secs = (res.durationMs / 1000).toFixed(res.durationMs < 10000 ? 2 : 1);
-        const doneMsg = labels.done.replace('{s}', secs);
-        setStatus(doneMsg);
-        if (outTime) outTime.textContent = doneMsg;
-
-        const hasOut = Boolean(res.stdout.trim());
-        const hasPlots = res.plots.length > 0;
-        const errText = [res.stderr.trim(), res.error?.trim()].filter(Boolean).join('\n');
-
-        if (stdoutEl) {
-          stdoutEl.textContent = hasOut ? res.stdout : (!hasPlots && !errText ? labels.empty : '');
-          stdoutEl.hidden = !stdoutEl.textContent;
-        }
-        if (plotsEl) {
-          plotsEl.replaceChildren(...res.plots.map((b64, i) => {
-            const img = document.createElement('img');
-            img.src = `data:image/png;base64,${b64}`;
-            img.alt = `Output plot ${i + 1}`;
-            return img;
-          }));
-          plotsEl.hidden = !hasPlots;
-        }
-        if (stderrEl) {
-          stderrEl.textContent = errText;
-          stderrEl.hidden = !errText;
-        }
-      } catch (err) {
-        if ((err as { name?: string })?.name === 'AbortError') {
-          setStatus(labels.stopped);
-        } else {
-          setStatus('');
-          if (stderrEl) {
-            stderrEl.textContent = err instanceof Error ? err.message : String(err);
-            stderrEl.hidden = false;
-          }
-        }
-      } finally {
-        setBusy(false);
-      }
+      if (changedAny && syncBadge) syncBadge.hidden = false;
     });
   });
 }

@@ -1,19 +1,21 @@
-// Main-thread client for the Pyodide Web Worker (`public/pyodide-worker.js`).
+// Main-thread client for the persistent multi-cell Pyodide Web Worker (`public/pyodide-worker.js`).
 
 export type StatusPhase = 'boot' | 'packages' | 'running';
 
 export interface RunRequest {
   code: string;
-  prelude: string;
-  epilogue: string;
+  prelude?: string;
+  epilogue?: string;
   packages: string[];
   datasets: string[];
   baseUrl: string;
   theme: 'light' | 'dark';
+  resetSession?: boolean;
 }
 
 export interface RunResult {
   stdout: string;
+  html: string;
   stderr: string;
   plots: string[];
   error: string | null;
@@ -46,6 +48,7 @@ function ensureWorker(baseUrl: string): Worker {
       pending = null;
       done.resolve({
         stdout: msg.stdout ?? '',
+        html: msg.html ?? '',
         stderr: msg.stderr ?? '',
         plots: msg.plots ?? [],
         error: msg.error ?? null,
@@ -70,6 +73,10 @@ export function runPython(req: RunRequest, onStatus?: (phase: StatusPhase, detai
     pending = { id, p: { resolve, reject, onStatus } };
     w.postMessage({ type: 'run', id, ...req });
   });
+}
+
+export function resetPythonSession(): void {
+  if (worker) worker.postMessage({ type: 'reset' });
 }
 
 export function stopPython(): void {
