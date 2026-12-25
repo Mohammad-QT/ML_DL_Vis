@@ -1,30 +1,55 @@
 ---
+// Compact Play-tab header: heading + 1-line subtitle on the left, clean "? How to use" pill on the top-right.
 import { lesson, type Lang } from '../i18n/ui';
 
 interface Props {
   lang: Lang;
+  heading: string;
   play: { p: string; p_touch?: string; short?: string; short_touch?: string };
 }
 
-const { lang, play } = Astro.props;
+const { lang, heading, play } = Astro.props;
 ---
+<div class="play-intro" data-play-intro>
+  <div class="play-head">
+    <div class="play-head-text">
+      <h2 class="display">{heading}</h2>
+      {play.short ? (
+        <p class="muted read play-short"><span class="on-mouse">{play.short}</span><span class="on-touch">{play.short_touch ?? play.short}</span></p>
+      ) : (
+        <p class="muted read play-short"><span class="on-mouse">{play.p}</span><span class="on-touch">{play.p_touch ?? play.p}</span></p>
+      )}
+    </div>
+    {play.short && (
+      <button type="button" class="chip help-btn" data-play-help-btn aria-expanded="false">
+        <span class="qmark" aria-hidden="true">?</span>
+        <span>{lesson[lang].play_help}</span>
+      </button>
+    )}
+  </div>
+  {play.short && (
+    <div class="play-help-box" data-play-help-box hidden>
+      <p class="muted"><span class="on-mouse">{play.p}</span><span class="on-touch">{play.p_touch ?? play.p}</span></p>
+    </div>
+  )}
+</div>
 
-{play.short ? (
-  <>
-    <p class="muted read play-short"><span class="on-mouse">{play.short}</span><span class="on-touch">{play.short_touch ?? play.short}</span></p>
-    <details class="read play-help">
-      <summary>{lesson[lang].play_help}</summary>
-      <p class="muted read"><span class="on-mouse">{play.p}</span><span class="on-touch">{play.p_touch ?? play.p}</span></p>
-    </details>
-  </>
-) : (
-  <p class="muted read"><span class="on-mouse">{play.p}</span><span class="on-touch">{play.p_touch ?? play.p}</span></p>
-)}
+<script>
+  import { initPlayHelp } from '../playHelp';
+  initPlayHelp();
+</script>
 
 <style>
-  .read { max-width: 640px; }
-  .play-short, .play-help { overflow-wrap: anywhere; }
-  .play-help summary { width: fit-content; color: var(--muted); font-size: 14px; cursor: pointer; }
-  .play-help summary:hover { color: var(--ink); }
-  .play-help p { margin-block-start: 4px; }
+  .play-intro { margin-bottom: 12px; }
+  .play-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .play-head-text { min-width: 0; flex: 1 1 260px; }
+  .play-head-text h2 { margin-bottom: 4px; }
+  .read { max-width: 680px; }
+  .play-short { margin: 0; overflow-wrap: anywhere; }
+  .help-btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; font-size: 13.5px; border-radius: 99px; white-space: nowrap; margin-top: 4px; }
+  .help-btn .qmark { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font: 700 12px var(--mono); background: var(--paper); color: var(--ink); border: 1px solid var(--rule); }
+  .help-btn.on .qmark { background: var(--hl); color: #15202b; border-color: var(--ink); }
+  .play-help-box { margin-top: 10px; background: var(--paper); border: 1.5px solid var(--rule); border-inline-start: 4px solid var(--a); border-radius: 12px; padding: 10px 14px; font-size: 14.5px; line-height: 1.5; max-width: 780px; }
+  .play-help-box[hidden] { display: none; }
+  .play-help-box p { margin: 0; }
 </style>

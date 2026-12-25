@@ -65,8 +65,7 @@ const play = d.play;
   </LearnStep>
 
   <section class="sheet card" role="tabpanel">
-    <h2 class="display">{t.play_h}</h2>
-    <PlayIntro {lang} {play} />
+    <PlayIntro {lang} {play} heading={t.play_h} />
     {ExtraDemo ? <ExtraDemo lang={lang} ui={d.ui} /> : multiple
       ? <MultiLinear ui={d.ui} />
       : <RegBoard lang={lang} model={model} preset={play.preset as never} seed={play.seed} missions={play.missions}

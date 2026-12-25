@@ -58,8 +58,7 @@ const play = d.play;
   </LearnStep>
 
   <section class="sheet card" role="tabpanel">
-    <h2 class="display">{t.play_h}</h2>
-    <PlayIntro {lang} {play} />
+    <PlayIntro {lang} {play} heading={t.play_h} />
     <Board lang={lang} model={d.model as never} preset={play.preset} seed={play.seed} paramLabel={play.param_label} missions={play.missions}
       hints={{ low: play.hints.low && { max: play.hints.low.max, text: play.hints.low.text }, high: play.hints.high && { min: play.hints.high.min, text: play.hints.high.text } }} />
     <div class="navrow"><button class="btn ghost" data-goto="0"><span class="arr">←</span> <span>{t.s1}</span></button><button class="btn" data-goto="2"><span>{t.s3}</span> <span class="arr">→</span></button></div>

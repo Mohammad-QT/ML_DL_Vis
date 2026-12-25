@@ -43,7 +43,29 @@ const isSvr = model === 'svr';
 {variant === 'figure' ? (
   <canvas class="board" data-regboard data-config={JSON.stringify(config)} style={`height:${height};cursor:default`} aria-hidden="true"></canvas>
 ) : (
-  <div class="boardwrap">
+  <div class="boardwrap" data-board-wrap>
+    {!challenge && missions.length > 0 && (
+      <div class="missions" data-role="missions" data-all-done={t.mission_all_done}>
+        <div class="m-head">
+          <span class="label">{t.missions_h}</span>
+          <span class="m-prog mono" data-role="mprog">0 / {missions.length}</span>
+        </div>
+        <div class="m-track">
+          {missions.map((m, i) => (
+            <>
+              {i > 0 && <span class="m-arrow arr" data-m-arrow={i - 1} aria-hidden="true">→</span>}
+              <div class:list={['m-step', i === 0 ? 'active' : 'upcoming']} data-mission={m.id} data-check={m.check} data-step-idx={i}>
+                <div class="m-top">
+                  <span class="mcheck" aria-hidden="true">{i + 1}</span>
+                  <span class="m-now" data-m-now hidden={i !== 0}>{t.mission_now}</span>
+                </div>
+                <div class="mbody"><b>{m.text}</b><small class="mdone" hidden>{m.done}</small></div>
+              </div>
+            </>
+          ))}
+        </div>
+      </div>
+    )}
     <div class="play pg" data-regboard data-config={JSON.stringify(config)}>
       <div class="frame">
         <canvas class="board" role="img" aria-label={t.board_label} style={`height:${height}`}></canvas>
@@ -108,27 +130,13 @@ const isSvr = model === 'svr';
         </div>
       </Dock>
       {!challenge && <BottomSheet id={`${uid}-data`} title={t.data} closeLabel={t.close}><div data-slot="data"></div></BottomSheet>}
-
-      {!challenge && missions.length > 0 && (
-        <div class="missions" data-role="missions">
-          <span class="label">{t.missions_h}</span>
-          <ul>
-            {missions.map(m => (
-              <li data-mission={m.id} data-check={m.check}>
-                <span class="mcheck" aria-hidden="true"></span>
-                <span class="mbody"><b>{m.text}</b><small class="mdone" hidden>{m.done}</small></span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
     </div>
   </div>
 )}
 
 <style>
   .boardwrap { margin-top: 16px; }
-  .play { display: grid; grid-template-columns: 1fr 258px; gap: 20px; }
+  .play { display: grid; grid-template-columns: 1fr 258px; gap: 20px; align-items: start; }
   .frame { position: relative; border: 1.5px solid var(--rule); border-radius: 16px; padding: 8px; background: var(--sheet); }
   .under { display: flex; justify-content: space-between; gap: 12px; font-size: 13.5px; color: var(--muted); padding: 10px 6px 2px; min-height: 34px; align-items: center; }
   .under .ro { color: var(--ink); font-weight: 600; font-size: 13px; }
@@ -160,15 +168,29 @@ const isSvr = model === 'svr';
   .legend { font-size: 12.5px; color: var(--muted); line-height: 1.4; }
   .swatch.sv { background: none; border: 2px solid var(--ink); margin-inline-start: 2px; }
 
-  .missions { grid-column: 1 / -1; background: var(--paper); border-radius: 14px; padding: 12px 16px; }
-  .missions ul { list-style: none; display: grid; gap: 8px; margin-top: 6px; }
-  .missions li { display: flex; align-items: flex-start; gap: 10px; font-size: 14.5px; line-height: 1.4; color: var(--ink); }
-  .missions .mcheck { width: 18px; height: 18px; border: 1.8px solid var(--muted); border-radius: 5px; flex: none; margin-top: 2px; display: grid; place-items: center; font: 700 12px var(--mono); transition: background-color .2s, border-color .2s; }
-  .missions li.done .mcheck { background: var(--ok); border-color: var(--ok); color: #fff; }
-  .missions li.done .mcheck::after { content: '✓'; }
-  .missions li.done b { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 1.5px; }
-  .missions .mbody { display: grid; gap: 2px; }
-  .missions .mdone { color: var(--ok); font-size: 13.5px; font-weight: 700; }
+  .missions { margin-bottom: 12px; background: var(--paper); border: 1.5px solid var(--rule); border-radius: 14px; padding: 11px 14px; }
+  .m-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .m-head .label { margin: 0; }
+  .m-prog { font-size: 12.5px; font-weight: 700; color: var(--muted); }
+  .m-prog.all { color: var(--ok); }
+  .m-track { display: flex; align-items: stretch; gap: 8px; margin-top: 8px; }
+  .m-arrow { align-self: center; font: 700 18px var(--mono); color: var(--muted); flex: none; transition: color .2s; }
+  .m-arrow.lit { color: var(--ok); }
+  .m-step { flex: 1 1 0; min-width: 0; border: 1.5px solid var(--rule); border-radius: 12px; background: var(--sheet); padding: 9px 11px; display: grid; gap: 5px; align-content: start; transition: border-color .2s, background-color .2s, opacity .2s; }
+  .m-step.active { border: 2px solid var(--hl); background: color-mix(in srgb, var(--hl) 10%, var(--sheet)); box-shadow: 0 3px 0 color-mix(in srgb, var(--hl) 32%, var(--lift)); }
+  .m-step.upcoming { opacity: .66; }
+  .m-step.done { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 10%, var(--sheet)); opacity: 1; }
+  .m-top { display: flex; align-items: center; gap: 8px; }
+  .mcheck { width: 22px; height: 22px; border: 1.8px solid var(--muted); border-radius: 6px; flex: none; display: grid; place-items: center; font: 700 12px var(--mono); color: var(--muted); transition: background-color .2s, border-color .2s, color .2s; }
+  .m-step.active .mcheck { background: var(--hl); border-color: var(--ink); color: #15202b; }
+  .m-step.done .mcheck { background: var(--ok); border-color: var(--ok); color: #fff; font-size: 0; }
+  .m-step.done .mcheck::after { content: '✓'; font-size: 13px; }
+  .m-now { font: 700 11px var(--body); color: var(--ink); background: color-mix(in srgb, var(--hl) 28%, var(--sheet)); padding: 1px 7px; border-radius: 99px; white-space: nowrap; }
+  .m-now[hidden], .mdone[hidden] { display: none; }
+  .m-step .mbody { display: grid; gap: 3px; font-size: 13.5px; line-height: 1.35; }
+  .m-step.done b { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 1.4px; }
+  .m-step .mdone { color: var(--ok); font-size: 12.5px; font-weight: 700; }
+  @media (max-width: 720px) { .m-track { flex-direction: column; gap: 6px; } .m-arrow { transform: rotate(90deg); } }
 
   @media (max-width: 860px) {
     .play { grid-template-columns: 1fr; }
@@ -212,11 +234,40 @@ const isSvr = model === 'svr';
       try { if (localStorage.getItem(storeKey)) won!.hidden = false; } catch { /* storage blocked */ }
     }
 
-    const missionEls = $$('[data-mission]');
+    const missionWrap = root.closest<HTMLElement>('.boardwrap') ?? root;
+    const missionBox = missionWrap.querySelector<HTMLElement>('[data-role="missions"]');
+    const missionEls = [...missionWrap.querySelectorAll<HTMLElement>('[data-mission]')];
+    const mProg = missionWrap.querySelector<HTMLElement>('[data-role="mprog"]');
+    const syncMissions = () => {
+      if (!missionEls.length) return;
+      const doneCount = missionEls.filter(el => el.classList.contains('done')).length;
+      const nextIdx = missionEls.findIndex(el => !el.classList.contains('done'));
+      missionEls.forEach((el, i) => {
+        const isDone = el.classList.contains('done');
+        const isActive = !isDone && i === nextIdx;
+        el.classList.toggle('active', isActive);
+        el.classList.toggle('upcoming', !isDone && !isActive);
+        const now = el.querySelector<HTMLElement>('[data-m-now]');
+        if (now) now.hidden = !isActive;
+        const arr = missionWrap.querySelector<HTMLElement>(`[data-m-arrow="${i}"]`);
+        if (arr) arr.classList.toggle('lit', isDone);
+      });
+      if (mProg) {
+        if (doneCount === missionEls.length) {
+          mProg.textContent = `✓ ${missionBox?.dataset.allDone ?? 'Done'}`;
+          mProg.classList.add('all');
+        } else {
+          mProg.textContent = `${doneCount} / ${missionEls.length}`;
+          mProg.classList.remove('all');
+        }
+      }
+    };
+    syncMissions();
     const checkMission = (event: string) => {
-      for (const li of missionEls) {
-        if (li.classList.contains('done')) continue;
-        const rule = li.dataset.check ?? '';
+      let changed = false;
+      for (const el of missionEls) {
+        if (el.classList.contains('done')) continue;
+        const rule = el.dataset.check ?? '';
         let hit = false;
         if (rule === event) hit = true;
         else if (event === 'param' && cfg.first && rule.startsWith('param')) {
@@ -228,11 +279,13 @@ const isSvr = model === 'svr';
           }
         }
         if (hit) {
-          li.classList.add('done');
-          const d = li.querySelector<HTMLElement>('.mdone');
+          el.classList.add('done');
+          const d = el.querySelector<HTMLElement>('.mdone');
           if (d) d.hidden = false;
+          changed = true;
         }
       }
+      if (changed) syncMissions();
     };
 
     const readoutEl = root.querySelector<HTMLElement>('[data-role="readout"]');
