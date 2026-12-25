@@ -1,8 +1,8 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { parse } from 'yaml';
 import { describe, expect, it } from 'vitest';
-import { MODELS, MODEL_NAMES, Store, fitModel, score, type ModelName } from './engine';
-import { CLASSIFICATION, PREP } from './lessons';
+import { MODELS, MODEL_NAMES, REG_NAMES, Store, fitModel, score, type ModelName, type RegModelName } from './engine';
+import { CLASSIFICATION, PREP, REGRESSION } from './lessons';
 
 const read = (lang: string, id: string) => {
   const raw = readFileSync(`src/content/lessons/${lang}/${id}.mdx`, 'utf8');
@@ -76,5 +76,50 @@ describe('Part 0 and Part 1 lesson files', () => {
       expect(en.quiz).toHaveLength(2);
       for (const q of en.quiz) expect(q.correct).toBeLessThan(q.a.length);
     });
+  });
+});
+
+describe('Go Deeper, missions, quiz why, and regression predict', () => {
+  const parseFront = (file: string) => parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, '').split('---', 3)[1]);
+  const collections = readdirSync('src/content', { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name);
+
+  it('has complete bilingual deeper cards, clean quiz questions, matching why & missions across all collections', () => {
+    let checked = 0;
+    for (const col of collections) {
+      const files = readdirSync(`src/content/${col}/en`).filter(f => f.endsWith('.mdx')).sort();
+      for (const f of files) {
+        const en = parseFront(`src/content/${col}/en/${f}`);
+        const ar = parseFront(`src/content/${col}/ar/${f}`);
+        const tag = `${col}/${f}`;
+        for (const [lang, d] of [['en', en], ['ar', ar]] as const) {
+          expect(d.deeper, `${tag} (${lang}) deeper`).toBeDefined();
+          for (const k of ['example', 'maths', 'when'] as const) {
+            expect(typeof d.deeper[k], `${tag} (${lang}) deeper.${k}`).toBe('string');
+            expect(d.deeper[k].trim().length, `${tag} (${lang}) deeper.${k} non-empty`).toBeGreaterThan(0);
+          }
+          for (const q of d.quiz ?? []) {
+            expect(q.q, `${tag} (${lang}) stray quote`).not.toMatch(/'''/);
+            if (q.why) expect(q.why.length, `${tag} (${lang}) quiz.why length`).toBe(q.a.length);
+          }
+        }
+        expect((ar.play?.missions ?? []).length, `${tag} missions parity`).toBe((en.play?.missions ?? []).length);
+        checked++;
+      }
+    }
+    expect(checked).toBe(39);
+  });
+
+  it('has valid regression predict challenges matching across languages', () => {
+    for (const id of REGRESSION) {
+      const en = parseFront(`src/content/regression/en/${id}.mdx`);
+      const ar = parseFront(`src/content/regression/ar/${id}.mdx`);
+      if (!en.predict && !ar.predict) continue;
+      expect(en.predict, `regression/${id} en.predict`).toBeDefined();
+      expect(ar.predict, `regression/${id} ar.predict`).toBeDefined();
+      expect(ar.predict.answer).toBe(en.predict.answer);
+      expect(ar.predict.options).toEqual(en.predict.options);
+      expect(en.predict.answer).toBeLessThan(en.predict.options.length);
+      expect(en.predict.options.every((o: string) => (REG_NAMES as string[]).includes(o as RegModelName))).toBe(true);
+    }
   });
 });

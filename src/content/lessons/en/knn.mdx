@@ -3,47 +3,76 @@ model: knn
 short: K-NN
 title: K-Nearest Neighbors
 lede: To classify a new point, look at the points closest to it and go with the majority.
-figure: { preset: moons, seed: 11, cell: 4, dot: 3.6, tint: 0.24 }
+figure:
+  preset: moons
+  seed: 11
+  cell: 4
+  dot: 3.6
+  tint: 0.24
 steps:
-  - 'Pick a number <b>K</b>. The course uses 5.'
+  - Pick a number <b>K</b>. The course uses 5.
   - Measure the distance from the new point to every training point.
   - Keep the K closest and count their classes.
   - The majority wins.
 quick:
   steps:
-    - "Pick K, the number of neighbours to ask"
-    - "Measure the distance to every training point"
-    - "Keep the K closest points"
-    - "Give the new point the majority class"
-  caution: "Scale features first so large values don’t dominate distances."
+    - Pick K, the number of neighbours to ask
+    - Measure the distance to every training point
+    - Keep the K closest points
+    - Give the new point the majority class
+  caution: Scale features first so large values don’t dominate distances.
   scene: knn
 caution:
   h: Scale your features first
-  p: 'Distance mixes every feature. Salary runs into the tens of thousands while age stays under 100, so without <code>StandardScaler</code> salary would <mark>decide everything</mark>.'
+  p: Distance mixes every feature. Salary runs into the tens of thousands while age stays under 100, so without <code>StandardScaler</code> salary would <mark>decide everything</mark>.
 play:
-  short: "Hover over the board to see which neighbours vote."
-  short_touch: "Touch and hold the board to see which neighbours vote."
+  short: Hover over the board to see which neighbours vote.
+  short_touch: Touch and hold the board to see which neighbours vote.
   p: Move your mouse over the board to see which neighbours vote. Then drag K down to 1 and watch the line.
   p_touch: Touch and hold the board to see which neighbours vote. Then drag K down to 1 and watch the line.
   preset: blobs
   seed: 3
   param_label: Neighbours (K)
   hints:
-    low: { max: 3, text: 'Small K: the line chases every point. Train score climbs, test score usually drops.' }
-    high: { min: 15, text: 'Big K: the line smooths out and can swallow small groups.' }
+    low:
+      max: 3
+      text: "Small K: the line chases every point. Train score climbs, test score usually drops."
+    high:
+      min: 15
+      text: "Big K: the line smooths out and can swallow small groups."
+  missions:
+    - id: k1
+      text: Drag K down to 1.
+      done: Every training point gets its own tiny island — classic overfitting.
+      check: param<=1
+    - id: moons
+      text: Switch to the Moons dataset.
+      done: Unlike straight-line models, K-NN bends naturally around the moons.
+      check: preset:moons
+    - id: add
+      text: Drop a stray point inside the other class.
+      done: Watch K decide whether that outlier creates an island or gets outvoted.
+      check: add
 quiz:
-  - q: 'You set K = 1. What happens to the line?'
+  - q: You set K = 1. What happens to the line?
     a:
       - It gets jagged and wraps around every single point
       - It becomes a straight line
       - Nothing changes. K only affects speed
     correct: 0
-    right: "Right. With K = 1 every point gets its own territory, noisy ones included. That's <mark>overfitting</mark>."
+    right: Right. With K = 1 every point gets its own territory, noisy ones included. That's <mark>overfitting</mark>.
     wrong: Not quite. Go back to Play, drag K to 1, and watch the line.
+    why:
+      - Right. With K = 1 every point gets its own territory, noisy ones included. That's <mark>overfitting</mark>.
+      - A large K smooths the boundary, whereas K = 1 makes it as jagged as possible.
+      - K controls the boundary shape directly — smaller K means a much wigglier line.
 predict:
   preset: moons
   seed: 11
-  options: [knn, logistic, tree]
+  options:
+    - knn
+    - logistic
+    - tree
   answer: 0
   why: K-NN follows the data. Its line bends around the moons, with no straight edges and no boxes.
 beat:
@@ -57,5 +86,12 @@ code: |
   classifier.fit(X_train, y_train)
   y_pred = classifier.predict(X_test)
 compare: ksvm
+deeper:
+  example: At K = 5, nearest points are [Bought, Bought, Didn’t, Bought, Bought]. Vote is 4/5 = 80% → Bought.
+  maths: Distance d(p, q) = √((x₁−x₂)² + (y₁−y₂)²). Prediction = fraction of K closest training points in class B.
+  when: Handy on small, scaled datasets with quirky local clusters. Avoid on huge datasets (slow at prediction) or many irrelevant columns.
+colab_try:
+  - Remove StandardScaler and re-run — see how body mass overwhelms bill length.
+  - Compare n_neighbors=1 with n_neighbors=25 on train vs test accuracy.
 ---
 K-NN doesn't learn a formula. It keeps every training point, and when a new one arrives it finds the <mark>K closest points</mark> and goes with the majority. If 4 of your 5 nearest neighbours bought the product, K-NN bets you will too.

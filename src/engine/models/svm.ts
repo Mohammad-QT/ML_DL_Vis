@@ -1,5 +1,5 @@
-import { rng, thin } from '../random';
-import type { Trainable } from '../types';
+import { rng } from '../random';
+import type { Sample, Trainable } from '../types';
 import { sigmoid } from './logistic';
 
 type Vec = [number, number];
@@ -15,7 +15,13 @@ export function svm(kernel: 'linear' | 'rbf', p: { C?: number; gamma?: number })
     ? (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1]
     : (a: Vec, b: Vec) => Math.exp(-gamma * ((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2));
   const map = (x: number, y: number): Vec => [x * 2 - 1, y * 2 - 1];
-  let sv: Array<{ x: Vec; w: number }> = [], b = 0;
+  let sv: Array<{ x: Vec; w: number }> = [], svSamples: Sample[] = [], b = 0;
+  const decision = (x: number, y: number): number => {
+    const q = map(x, y);
+    let s = b;
+    for (const v of sv) s += v.w * K(v.x, q);
+    return s;
+  };
   return {
     fit(t) {
       const X = t.map(q => map(q.x, q.y)), Y = t.map(q => (q.c ? 1 : -1)), n = X.length, r = rng(7);
@@ -55,13 +61,17 @@ export function svm(kernel: 'linear' | 'rbf', p: { C?: number; gamma?: number })
         passes = changed ? 0 : passes + 1;
       }
       sv = [];
-      for (let i = 0; i < n; i++) if (a[i] > 1e-6) sv.push({ x: X[i], w: a[i] * Y[i] });
+      svSamples = [];
+      for (let i = 0; i < n; i++) {
+        if (a[i] > 1e-6) sv.push({ x: X[i], w: a[i] * Y[i] });
+        if (a[i] > 1e-5) svSamples.push(t[i]);
+      }
     },
     predict(x, y) {
-      const q = map(x, y);
-      let s = b;
-      for (const v of sv) s += v.w * K(v.x, q);
-      return sigmoid(2.5 * s);
+      return sigmoid(2.5 * decision(x, y));
     },
+    margin: decision,
+    supportVectors: () => svSamples,
+    ...(kernel === 'rbf' ? { gamma } : {}),
   };
 }

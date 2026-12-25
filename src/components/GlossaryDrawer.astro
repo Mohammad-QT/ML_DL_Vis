@@ -1,0 +1,69 @@
+---
+// Lightweight bilingual Glossary slide-over drawer (does not duplicate CourseNav).
+import { common, type Lang } from '../i18n/ui';
+import { GLOSSARY } from '../i18n/glossary';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const c = common[lang];
+---
+<div class="gl-bg" id="gl-bg" hidden></div>
+<aside class="gl-drawer" id="gl-drawer" role="dialog" aria-modal="true" aria-labelledby="gl-title" hidden>
+  <header class="gl-head">
+    <h2 id="gl-title" class="display">{c.glossary_btn}</h2>
+    <button class="iconbtn" id="gl-close" type="button" aria-label={c.drawer_close}>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
+  </header>
+  <input class="gl-search" id="gl-search" type="search" placeholder={c.drawer_search} aria-label={c.drawer_search}>
+  <dl class="gl-list" id="gl-list">
+    {GLOSSARY.map(g => {
+      const entry = lang === 'ar' ? g.ar : g.en;
+      const search = lang === 'ar' ? `${g.ar.term} ${g.ar.enTerm} ${g.ar.def}`.toLowerCase() : `${g.en.term} ${g.en.def}`.toLowerCase();
+      return (
+        <div class="gl-item" data-search={search}>
+          <dt>
+            <b>{entry.term}</b>
+            {'enTerm' in entry && <small class="mono"> <bdi>({entry.enTerm})</bdi></small>}
+          </dt>
+          <dd>{entry.def}</dd>
+        </div>
+      );
+    })}
+  </dl>
+</aside>
+
+<style>
+  .gl-bg { position: fixed; inset: 0; background: rgba(7, 16, 26, .52); z-index: 60; backdrop-filter: blur(2px); }
+  .gl-drawer { position: fixed; top: 0; bottom: 0; inset-inline-end: 0; width: min(390px, 92vw); background: var(--sheet); border-inline-start: 1.5px solid var(--rule); z-index: 61; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; box-shadow: -8px 0 32px rgba(0, 0, 0, .25); }
+  .gl-drawer[hidden], .gl-bg[hidden] { display: none; }
+  .gl-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .gl-head h2 { font-size: 24px; line-height: 1.1; }
+  .gl-search { width: 100%; padding: 9px 12px; border-radius: 10px; border: 1.5px solid var(--rule); background: var(--paper); color: var(--ink); font: 15px var(--body); }
+  .gl-list { display: grid; gap: 10px; }
+  .gl-item { background: var(--paper); border-radius: 12px; padding: 10px 12px; }
+  .gl-item[hidden] { display: none; }
+  .gl-item dt { font-size: 15.5px; margin-bottom: 3px; }
+  .gl-item dt small { font-size: 12px; color: var(--muted); }
+  .gl-item dd { font-size: 14px; color: var(--muted); line-height: 1.45; }
+</style>
+
+<script>
+  const bg = document.getElementById('gl-bg');
+  const drawer = document.getElementById('gl-drawer');
+  const search = document.getElementById('gl-search') as HTMLInputElement | null;
+  if (bg && drawer) {
+    const open = () => { bg.hidden = false; drawer.hidden = false; search?.focus(); };
+    const close = () => { bg.hidden = true; drawer.hidden = true; };
+    document.querySelectorAll('[data-open-glossary]').forEach(btn => btn.addEventListener('click', open));
+    document.getElementById('gl-close')?.addEventListener('click', close);
+    bg.addEventListener('click', close);
+    addEventListener('keydown', e => { if (e.key === 'Escape' && !drawer.hidden) close(); });
+    search?.addEventListener('input', () => {
+      const q = search.value.trim().toLowerCase();
+      drawer.querySelectorAll<HTMLElement>('.gl-item').forEach(item => {
+        item.hidden = !!q && !(item.dataset.search ?? '').includes(q);
+      });
+    });
+  }
+</script>

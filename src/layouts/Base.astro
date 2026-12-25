@@ -1,6 +1,7 @@
 ---
 import '../styles/fonts.css';
 import '../styles/theme.css';
+import GlossaryDrawer from '../components/GlossaryDrawer.astro';
 import { common, href, parsePath, type Lang } from '../i18n/ui';
 
 interface Props {
@@ -54,6 +55,7 @@ const rail = Astro.slots.has('rail');
     <slot name="crumbs" />
     <div class="spacer"></div>
     <slot name="bar" />
+    <button class="chip topchip" type="button" data-open-glossary aria-label={t.glossary_btn}>{t.glossary_btn}</button>
     <nav class="seg" aria-label={t.lang_switch}>
       <a href={href('en', path)} hreflang="en" lang="en" class:list={{ on: lang === 'en' }} aria-current={lang === 'en' ? 'true' : undefined}>EN</a>
       <a href={href('ar', path)} hreflang="ar" lang="ar" class:list={{ on: lang === 'ar' }} aria-current={lang === 'ar' ? 'true' : undefined}>ع</a>
@@ -66,6 +68,12 @@ const rail = Astro.slots.has('rail');
   <footer class="site-foot">{t.copyright}</footer>
 </div>
 <slot name="after" />
+<GlossaryDrawer lang={lang} />
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="pwa-update" class="pwa-bar" role="status" aria-live="polite" hidden>
+  <span>{t.pwa_update}</span>
+  <button class="btn hl small" id="pwa-reload" type="button">{t.pwa_reload}</button>
+</div>
 <script>
   document.addEventListener('DOMContentLoaded', () => {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches || typeof IntersectionObserver === 'undefined') return;
@@ -91,9 +99,22 @@ const rail = Astro.slots.has('rail');
     a.href = a.href.split(/[?#]/)[0] + location.search;
   }));
   // offline app: the service worker exists only in production builds (see integrations/pwa.mjs)
+  // Auto-check for updates on focus/online and prompt to reload when a newer version activates.
   if ('serviceWorker' in navigator && import.meta.env.PROD) {
+    const hadController = !!navigator.serviceWorker.controller;
+    const bar = document.getElementById('pwa-update');
+    document.getElementById('pwa-reload')?.addEventListener('click', () => location.reload());
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (hadController && bar) bar.hidden = false;
+    });
     addEventListener('load', () => {
-      navigator.serviceWorker.register(`${import.meta.env.BASE_URL.replace(/\/?$/, '/')}sw.js`).catch(() => { /* offline mode is optional */ });
+      navigator.serviceWorker.register(`${import.meta.env.BASE_URL.replace(/\/?$/, '/')}sw.js`).then(reg => {
+        const check = () => reg.update().catch(() => { /* offline: skip */ });
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') check();
+        });
+        addEventListener('online', check);
+      }).catch(() => { /* offline mode is optional */ });
     });
   }
 </script>

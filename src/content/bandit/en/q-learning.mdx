@@ -1,77 +1,83 @@
 ---
 id: q-learning
-short: "Q-learning"
-title: "Q-learning"
-lede: "Help an agent cross a grid. It starts without a map and learns which way to move from rewards."
+short: Q-learning
+title: Q-learning
+lede: Help an agent cross a grid. It starts without a map and learns which way to move from rewards.
 figure:
-  caption: "After training, arrows show the best known move in each visited cell. Green shows positive expected return and pink shows negative."
-steps_h: "How Q-learning improves a move"
+  caption: After training, arrows show the best known move in each visited cell. Green shows positive expected return and pink shows negative.
+steps_h: How Q-learning improves a move
 steps:
   - "Start with four scores in each cell: one for each direction. Set them all to zero."
-  - "Usually pick the highest-scoring move. With probability epsilon, pick a random move instead."
-  - "Use the reward and the best score in the next cell to update the score for the move you just made."
-  - "Start a new episode when the agent reaches the goal, falls into a pit, or takes 72 steps."
+  - Usually pick the highest-scoring move. With probability epsilon, pick a random move instead.
+  - Use the reward and the best score in the next cell to update the score for the move you just made.
+  - Start a new episode when the agent reaches the goal, falls into a pit, or takes 72 steps.
 quick:
   steps:
-    - "Start with four zero scores in every cell"
-    - "Explore with random moves or pick the highest score"
-    - "Reaching the goal updates the move that led there"
-    - "Repeat across episodes so values spread back to start"
-  caution: "A short episode may end in a pit, not the goal."
+    - Start with four zero scores in every cell
+    - Explore with random moves or pick the highest score
+    - Reaching the goal updates the move that led there
+    - Repeat across episodes so values spread back to start
+  caution: A short episode may end in a pit, not the goal.
   scene: q-learning
   words:
-    start: "Start"
-    goal: "Goal +1"
-    pit: "Pit -1"
-    ep: "Episode {n}"
-    explore: "Explore"
-    update: "+1 update"
+    start: Start
+    goal: Goal +1
+    pit: Pit -1
+    ep: Episode {n}
+    explore: Explore
+    update: +1 update
 caution:
-  h: "A short episode is not always a win"
-  p: "A pit can end an episode faster than the goal does. Look at the outcome as well as the step count. If you block every route, the step cap still ends each episode."
+  h: A short episode is not always a win
+  p: A pit can end an episode faster than the goal does. Look at the outcome as well as the step count. If you block every route, the step cap still ends each episode.
 play:
-  short: "Train 100 episodes and watch the arrows reveal the route to the goal."
-  p: "Train one episode and watch the agent move. Then train 100 more and compare the arrows and the steps chart. Click a cell to toggle a wall; changing the map clears what the agent learned."
-  p_touch: "Train one episode and watch the agent move. Then train 100 more and compare the arrows and the steps chart. Tap a cell to toggle a wall; changing the map clears what the agent learned."
+  short: Train 100 episodes and watch the arrows reveal the route to the goal.
+  p: Train one episode and watch the agent move. Then train 100 more and compare the arrows and the steps chart. Click a cell to toggle a wall; changing the map clears what the agent learned.
+  p_touch: Train one episode and watch the agent move. Then train 100 more and compare the arrows and the steps chart. Tap a cell to toggle a wall; changing the map clears what the agent learned.
 ui:
-  legend: "○ Start · +1 goal · −1 pit · ■ wall. Each other move costs 0.04. The dot marks the agent."
-  epsilon: "Exploration (ε)"
-  rate: "Learning rate"
-  discount: "Discount"
-  train1: "Train 1 episode"
-  train100: "Train 100 episodes"
-  reset: "Reset"
-  ready: "Ready to train."
-  edited: "Map changed. Training starts over."
-  running: "Replaying the episode…"
-  result: "Episode {total} · {steps} steps · {outcome}"
-  outcome_goal: "Reached the goal"
-  outcome_pit: "Fell into a pit"
-  outcome_cap: "Reached the step limit"
-  chart: "Steps per episode"
-  chartHint: "Up to 72 steps on the vertical axis. Recent episodes run left to right. The thicker line averages the last 10 episodes."
-  open: "Open"
-  wall: "Wall"
-  start: "Start"
-  goal: "Goal"
-  pit: "Pit"
-  up: "Up"
-  right: "Right"
-  down: "Down"
-  left: "Left"
-  value: "Value"
-  agent: "Agent"
+  legend: ○ Start · +1 goal · −1 pit · ■ wall. Each other move costs 0.04. The dot marks the agent.
+  epsilon: Exploration (ε)
+  rate: Learning rate
+  discount: Discount
+  train1: Train 1 episode
+  train100: Train 100 episodes
+  reset: Reset
+  ready: Ready to train.
+  edited: Map changed. Training starts over.
+  running: Replaying the episode…
+  result: Episode {total} · {steps} steps · {outcome}
+  outcome_goal: Reached the goal
+  outcome_pit: Fell into a pit
+  outcome_cap: Reached the step limit
+  chart: Steps per episode
+  chartHint: Up to 72 steps on the vertical axis. Recent episodes run left to right. The thicker line averages the last 10 episodes.
+  open: Open
+  wall: Wall
+  start: Start
+  goal: Goal
+  pit: Pit
+  up: Up
+  right: Right
+  down: Down
+  left: Left
+  value: Value
+  agent: Agent
 quiz:
-  - q: "What happens more often when you raise epsilon?"
-    a: ["The agent tries a random move", "The goal moves", "Future rewards count more"]
+  - q: What happens more often when you raise epsilon?
+    a:
+      - The agent tries a random move
+      - The goal moves
+      - Future rewards count more
     correct: 0
-    right: "Epsilon is the chance of taking a random move instead of the best known one."
-    wrong: "Epsilon changes how often the agent explores, not the rewards or the map."
-  - q: "Which score does the agent update after moving right?"
-    a: ["Every score in the next cell", "The right-move score in the cell it left", "The right-move score in every cell"]
+    right: Epsilon is the chance of taking a random move instead of the best known one.
+    wrong: Epsilon changes how often the agent explores, not the rewards or the map.
+  - q: Which score does the agent update after moving right?
+    a:
+      - Every score in the next cell
+      - The right-move score in the cell it left
+      - The right-move score in every cell
     correct: 1
-    right: "The next cell helps set the target, but only the move just taken changes."
-    wrong: "Think about which cell and action produced the new experience."
+    right: The next cell helps set the target, but only the move just taken changes.
+    wrong: Think about which cell and action produced the new experience.
 code: |
   import numpy as np
   from sklearn.metrics import mean_absolute_error
@@ -106,6 +112,10 @@ code: |
 
   recent = goal_steps[-30:]
   print(mean_absolute_error([5] * len(recent), recent))
+deeper:
+  example: Agent steps right, receives reward +1, and the next state’s best Q is 0.8. With γ=0.9 and α=0.5, target is 1 + 0.9×0.8 = 1.72, pulling Q halfway there.
+  maths: Q(s,a) ← Q(s,a) + α [ r + γ·max Q(s′,a′) − Q(s,a) ]. Discount γ controls how far ahead the agent cares.
+  when: Works cleanly for small grids/games with discrete states and actions. For huge state spaces (pixels), switch to Deep Q-Networks.
 ---
 A bandit choice ends with a reward. A move in a grid also changes where the agent will be next. The agent may spend several moves going around a wall before it gets the reward at the goal.
 

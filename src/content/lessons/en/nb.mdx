@@ -3,7 +3,12 @@ model: nb
 short: Naive Bayes
 title: Naive Bayes
 lede: Learn what a typical point of each class looks like, then ask which class a new point looks more like.
-figure: { preset: circles, seed: 12, cell: 4, dot: 3.6, tint: 0.24 }
+figure:
+  preset: circles
+  seed: 12
+  cell: 4
+  dot: 3.6
+  tint: 0.24
 steps:
   - For each class, learn the average and the spread of every feature.
   - For a new point, work out how likely it is under each class, one feature at a time.
@@ -11,54 +16,85 @@ steps:
   - The class with the higher score wins.
 quick:
   steps:
-    - "Learn each class’s average and spread on every feature"
-    - "Check how likely a new point is on each feature"
-    - "Multiply those feature chances together with the class share"
-    - "Pick the class with the higher score"
-  caution: "It assumes features are independent, so linked clues get counted twice."
+    - Learn each class’s average and spread on every feature
+    - Check how likely a new point is on each feature
+    - Multiply those feature chances together with the class share
+    - Pick the class with the higher score
+  caution: It assumes features are independent, so linked clues get counted twice.
   scene: nb
   words:
-    f1: "Feature 1"
-    f2: "Feature 2"
-    multiply: "Multiply"
-    wins: "Wins"
+    f1: Feature 1
+    f2: Feature 2
+    multiply: Multiply
+    wins: Wins
 caution:
   h: The features are not really independent
-  p: 'Naive Bayes <mark>pretends</mark> each feature tells you something separate. If two features move together, like height and weight, it counts the same clue twice and becomes overconfident. It still often works well.'
+  p: Naive Bayes <mark>pretends</mark> each feature tells you something separate. If two features move together, like height and weight, it counts the same clue twice and becomes overconfident. It still often works well.
 play:
-  short: "Add points and watch oval regions form around each class."
-  p: 'There is no slider here: the model has nothing to tune. Add points and watch the soft oval shapes appear around each class. Then try Moons or XOR to see where they stop working.'
+  short: Add points and watch oval regions form around each class.
+  p: "There is no slider here: the model has nothing to tune. Add points and watch the soft oval shapes appear around each class. Then try Moons or XOR to see where they stop working."
   preset: blobs
   seed: 3
   hints: {}
+  missions:
+    - id: circles
+      text: Load Circles and look at the class ovals.
+      done: Naive Bayes wraps a neat oval around the inner ring.
+      check: preset:circles
+    - id: xor
+      text: Switch to XOR.
+      done: Both classes share the same center, so ovals cannot split the corners.
+      check: preset:xor
+    - id: mistakes
+      text: Turn on Show mistakes.
+      done: The × marks show exactly which test points fool the oval model.
+      check: mistakes
 quiz:
-  - q: 'What is “naive” about Naive Bayes?'
+  - q: What is “naive” about Naive Bayes?
     a:
       - It treats the features as if they do not affect each other
       - It ignores the training data
       - It only works with two points
     correct: 0
-    right: 'Right. It assumes each feature gives independent evidence. That is rarely true, but it keeps the maths simple and fast.'
-    wrong: 'Not quite. Look at step 3: it multiplies the chances of each feature as if they were unrelated.'
-  - q: 'Naive Bayes learns an average and a spread for each class. Which line shape does that give?'
+    right: Right. It assumes each feature gives independent evidence. That is rarely true, but it keeps the maths simple and fast.
+    wrong: "Not quite. Look at step 3: it multiplies the chances of each feature as if they were unrelated."
+    why:
+      - Right. It assumes each feature gives independent evidence, even when they move together.
+      - It learns the mean and spread of every feature straight from the training data.
+      - It scales easily to huge datasets with thousands of features.
+  - q: Naive Bayes learns an average and a spread for each class. Which line shape does that give?
     a:
       - A staircase of boxes
       - Jagged blobs around single points
       - A smooth, rounded edge between the groups
     correct: 2
-    right: 'Right. Smooth ovals around each class give a smooth, rounded boundary.'
-    wrong: 'Not quite. Go to Play and look at the line: it is smooth, with no steps and no tiny islands.'
+    right: Right. Smooth ovals around each class give a smooth, rounded boundary.
+    wrong: "Not quite. Go to Play and look at the line: it is smooth, with no steps and no tiny islands."
+    why:
+      - Staircases come from axis-aligned splits in decision trees.
+      - Jagged point-hugging islands are typical of K-NN with K = 1 or very high gamma.
+      - Right. Smooth ovals around each class produce a smooth, rounded boundary.
 predict:
   preset: circles
   seed: 11
-  options: [tree, nb, logistic]
+  options:
+    - tree
+    - nb
+    - logistic
   answer: 1
-  why: 'Naive Bayes wraps a smooth oval around the inner class. A straight-line model cannot do this, and a tree uses boxes instead.'
+  why: Naive Bayes wraps a smooth oval around the inner class. A straight-line model cannot do this, and a tree uses boxes instead.
 code: |
   from sklearn.naive_bayes import GaussianNB
   classifier = GaussianNB()
   classifier.fit(X_train, y_train)
   y_pred = classifier.predict(X_test)
 compare: logistic
+deeper:
+  example: If class B has average age 45 (std 5) and a new customer is 46, likelihood under class B is high; under class A (mean 25, std 5) it is near zero.
+  maths: P(c | x) ∝ P(c) · Π P(xⱼ | c), modelling each P(xⱼ | c) as a Gaussian bell curve with mean μ and variance σ².
+  when: Super fast baseline for tiny datasets or text/spam filtering where speed matters more than exact feature correlation.
+colab_try:
+  - Print classifier.theta_ and classifier.var_ to see the learned mean and spread for each species.
+  - Try adding a duplicate column to X and notice how Naive Bayes becomes overconfident.
 ---
 Naive Bayes asks a simple question: <mark>which class does this point look like more?</mark> It learns the typical value and the spread of each feature in each class, and picks the class that explains the new point best. It is fast and needs very little data.

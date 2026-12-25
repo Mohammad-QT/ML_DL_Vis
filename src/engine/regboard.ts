@@ -1,15 +1,32 @@
-import { Board, rgb } from './board';
+import { Board, rgb, type BoardOptions } from './board';
 import type { RegModel } from './regression';
 import type { Point } from './types';
 
+export interface RegReadoutInfo {
+  x: number;
+  y: number;
+  pred: number;
+  residual?: number;
+}
+
+export interface RegBoardOptions extends BoardOptions {
+  onRegReadout?(info: RegReadoutInfo | null): void;
+}
+
 /**
  * The regression version of `Board`: x → y points (filled = train, ringed = test), the fitted curve as the "line",
- * the epsilon tube for SVR, and residual sticks from test points to the curve (always on with `residuals`,
- * otherwise only for the test point nearest the pointer).
+ * the epsilon tube for SVR (with support vectors ringed outside it), and residual sticks from test points to the curve
+ * (always on with `residuals`, otherwise only for the test point nearest the pointer).
  */
 export class RegBoard extends Board {
   reg: RegModel | null = null;
   residuals = false;
+  protected regOpts: RegBoardOptions;
+
+  constructor(canvas: HTMLCanvasElement, store: { points: Point[] }, opts: RegBoardOptions = {}) {
+    super(canvas, store, opts);
+    this.regOpts = opts;
+  }
 
   setReg(m: RegModel): void {
     this.reg = m;
@@ -17,6 +34,20 @@ export class RegBoard extends Board {
   }
 
   setResiduals(on: boolean): void { this.residuals = on; this.draw(); }
+
+  protected notifyReadout(g: { x: number; y: number } | null): void {
+    if (!this.regOpts.onRegReadout) return;
+    if (!g || !this.reg) { this.regOpts.onRegReadout(null); return; }
+    const pred = this.reg.predict(g.x);
+    let residual: number | undefined;
+    if (this.W) {
+      let best = 18 / this.W;
+      for (const p of this.store.points) {
+        if (p.test && Math.abs(p.x - g.x) < best) { best = Math.abs(p.x - g.x); residual = p.y - this.reg.predict(p.x); }
+      }
+    }
+    this.regOpts.onRegReadout({ x: g.x, y: g.y, pred, residual });
+  }
 
   protected renderField(): void {
     const { W, H, dpr, colors, reg } = this;
@@ -70,8 +101,17 @@ export class RegBoard extends Board {
   }
 
   protected drawOver(): void {
-    const { ctx, W, H, colors, reg, ghost } = this;
-    if (!ghost || !reg || this.opts.static) return;
+    const { ctx, W, H, colors, reg, ghost, opts } = this;
+    if (reg?.tube && this.showInternals) {
+      const R = opts.dot ?? 5;
+      ctx.strokeStyle = rgb(colors.ink, 0.85); ctx.lineWidth = 1.6;
+      for (const p of this.store.points) {
+        if (!p.test && Math.abs(p.y - reg.predict(p.x)) >= reg.tube * 0.98) {
+          ctx.beginPath(); ctx.arc(p.x * W, p.y * H, R + 3.5, 0, Math.PI * 2); ctx.stroke();
+        }
+      }
+    }
+    if (!ghost || !reg || opts.static) return;
     ctx.beginPath(); ctx.arc(ghost.x * W, reg.predict(ghost.x) * H, 8, 0, 7);
     ctx.setLineDash([3, 3]); ctx.lineWidth = 2; ctx.strokeStyle = rgb(colors.ink); ctx.stroke(); ctx.setLineDash([]);
     if (this.kbActive) {

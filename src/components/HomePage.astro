@@ -26,11 +26,14 @@ const [metrics, ...selectionCore] = selection;
 const PART1: PrepId[] = ['missing', 'categories', 'split', 'scaling'];
 const m = (n: string) => t[`m_${n}` as keyof typeof t];
 const lessonHref: Record<string, string> = Object.fromEntries(CLASSIFICATION.map(id => [id, href(lang, lessonPath(id))]));
+const regHref: Record<string, string> = Object.fromEntries(REGRESSION.map(id => [id, href(lang, regPath(id))]));
 
 // strings the client script needs (model names, shapes, picker results)
 const strings = {
   ...Object.fromEntries(Object.keys(t).filter(k => /^(m_|s_|why_|res_)/.test(k) || k === 'restart').map(k => [k, t[k as keyof typeof t]])),
   compareUrl: href(lang, 'compare/'),
+  lessonHref,
+  regHref,
 };
 const json = JSON.stringify(strings).replace(/</g, '\\u003c');
 // "Continue where you left off": every lesson's name, part and link, in course order
@@ -350,7 +353,8 @@ const REG: Array<[keyof typeof t, string]> = [
   .result.off { display: none; }
   .result :global(h3) { font-size: 24px; margin-bottom: 12px; }
   .result :global(.picks) { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin-bottom: 18px; }
-  .result :global(.pick) { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; align-items: center; background: var(--paper); border-radius: 14px; padding: 10px; }
+  .result :global(.pick) { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; align-items: center; background: var(--paper); border: 1.5px solid transparent; border-radius: 14px; padding: 10px; text-decoration: none; color: inherit; transition: border-color .12s, transform .12s; }
+  .result :global(a.pick:hover) { border-color: var(--ink); transform: translateY(-2px); }
   .result :global(.pick canvas) { width: 96px; height: 70px; border-radius: 8px; cursor: default; }
   .result :global(.pick b) { display: block; font-size: 16px; }
   .result :global(.pick small) { color: var(--muted); font-size: 13.5px; line-height: 1.35; display: block; }
@@ -437,7 +441,12 @@ const REG: Array<[keyof typeof t, string]> = [
       el.innerHTML = `<p class="plain">${S[r.plain]}</p><div class="resrow">${restartBtn}</div>`;
     } else {
       const attr = r.reg ? 'data-r' : 'data-m';
-      const picks = r.list.map((n, i) => `<div class="pick"><canvas class="board" ${attr}="${n}" aria-hidden="true"></canvas><div><span class="rank">#${i + 1}</span><b>${S[`m_${n}`]}</b><small>${S[`why_${n}`]}</small></div></div>`).join('');
+      const hrefMap = (r.reg ? (S as unknown as { regHref: Record<string, string> }).regHref : (S as unknown as { lessonHref: Record<string, string> }).lessonHref) ?? {};
+      const picks = r.list.map((n, i) => {
+        const u = hrefMap[n];
+        const inner = `<canvas class="board" ${attr}="${n}" aria-hidden="true"></canvas><div><span class="rank">#${i + 1}</span><b>${S[`m_${n}`]}</b><small>${S[`why_${n}`]}</small></div>`;
+        return u ? `<a class="pick" href="${u}">${inner}</a>` : `<div class="pick">${inner}</div>`;
+      }).join('');
       el.innerHTML = `<h3 class="display">${S.res_h}</h3>${r.reg ? `<p class="plain">${S.res_reg_p}</p>` : ''}<div class="picks">${picks}</div>
         <div class="resrow"><a class="btn" href="${S.compareUrl}?a=${r.list[0]}&b=${r.list[1]}${r.reg ? '&task=reg' : ''}">${S.res_compare} <span class="arr">→</span></a>${restartBtn}</div>`;
       el.querySelectorAll('canvas').forEach(c => (r.reg ? regThumb(c) : thumb(c)));

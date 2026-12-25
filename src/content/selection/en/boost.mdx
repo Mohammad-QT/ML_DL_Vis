@@ -3,35 +3,39 @@ id: boost
 short: XGBoost
 title: XGBoost and gradient boosting
 lede: Build the model one small tree at a time, where each new tree fixes the mistakes of the ones before it.
-figure: { preset: moons, seed: 4, model: tree, caption: Boosting adds many small trees like this one }
+figure:
+  preset: moons
+  seed: 4
+  model: tree
+  caption: Boosting adds many small trees like this one
 steps_h: How boosting works
 steps:
-  - 'Start with a plain guess: the share of class B in the training data.'
+  - "Start with a plain guess: the share of class B in the training data."
   - Measure each point's error, and fit a small tree that predicts those errors.
-  - 'Add that tree to the model, but only a small step of it (the <b>learning rate</b>).'
+  - Add that tree to the model, but only a small step of it (the <b>learning rate</b>).
   - Repeat for many rounds. Stop when the test score stops improving.
 quick:
   steps:
-    - "Start with one flat guess across all points"
-    - "Measure the errors and fit a small tree to them"
-    - "Add a small fraction of that tree using the <b>learning rate</b>"
-    - "Repeat for many rounds until errors stop shrinking"
-  caution: "Too many rounds memorise noise; stop when the test score peaks."
+    - Start with one flat guess across all points
+    - Measure the errors and fit a small tree to them
+    - Add a small fraction of that tree using the <b>learning rate</b>
+    - Repeat for many rounds until errors stop shrinking
+  caution: Too many rounds memorise noise; stop when the test score peaks.
   scene: boost
   words:
-    model: "Model"
-    round: "Round {n}"
-    tree: "New tree"
-    scaledTree: "Each new tree's correction is scaled down"
-    errors: "Errors"
-    lr: "× learning rate"
-    done: "Fitted"
+    model: Model
+    round: Round {n}
+    tree: New tree
+    scaledTree: Each new tree's correction is scaled down
+    errors: Errors
+    lr: × learning rate
+    done: Fitted
 caution:
   h: More rounds is not always better
-  p: 'The training score keeps climbing as rounds pass. The test score stops, then can slip back. That is overfitting, and <mark>early stopping</mark> means stopping near the peak.'
+  p: The training score keeps climbing as rounds pass. The test score stops, then can slip back. That is overfitting, and <mark>early stopping</mark> means stopping near the peak.
 play:
-  short: "Move the round slider and see when the test score peaks."
-  p: 'Drag the round slider or press Play and watch the boundary sharpen. Lower the learning rate and it learns slower. Make the trees deeper and it overfits sooner. Look at the chart for the round where the test score peaks.'
+  short: Move the round slider and see when the test score peaks.
+  p: Drag the round slider or press Play and watch the boundary sharpen. Lower the learning rate and it learns slower. Make the trees deeper and it overfits sooner. Look at the chart for the round where the test score peaks.
 ui:
   round: Round
   prev: ← Back
@@ -47,8 +51,8 @@ ui:
   chart_h: Train and test score by round
   line_train: Train score
   line_test: Test score
-  best_round: 'Test score peaks at {s} in round {r}. Early stopping would stop there.'
-  note: 'This page uses a simplified gradient boosting that we wrote for the site: small trees, log-loss, a learning rate. The notebook uses the real <code>xgboost</code> library, which adds speed, regularisation and many more options.'
+  best_round: Test score peaks at {s} in round {r}. Early stopping would stop there.
+  note: "This page uses a simplified gradient boosting that we wrote for the site: small trees, log-loss, a learning rate. The notebook uses the real <code>xgboost</code> library, which adds speed, regularisation and many more options."
 quiz:
   - q: What does each new tree in gradient boosting try to predict?
     a:
@@ -56,16 +60,16 @@ quiz:
       - The mistakes of the model so far
       - A random sample of the data
     correct: 1
-    right: 'Right. Each tree is trained on what the current model still gets wrong, so the errors shrink round by round.'
-    wrong: 'Not quite. A boosted tree does not predict the class. It predicts the <mark>errors</mark> left by the trees before it.'
+    right: Right. Each tree is trained on what the current model still gets wrong, so the errors shrink round by round.
+    wrong: Not quite. A boosted tree does not predict the class. It predicts the <mark>errors</mark> left by the trees before it.
   - q: Train score is 100% and test score has been falling for ten rounds. What should you do?
     a:
       - Add more rounds
       - Stop earlier, or use a lower learning rate or shallower trees
       - Remove the test set
     correct: 1
-    right: 'Right. That is overfitting. Early stopping picks the round where the test score was best.'
-    wrong: 'Not this one. More rounds would overfit further. Stop earlier, or make the model gentler.'
+    right: Right. That is overfitting. Early stopping picks the round where the test score was best.
+    wrong: Not this one. More rounds would overfit further. Stop earlier, or make the model gentler.
 code: |
   from xgboost import XGBClassifier
 
@@ -73,6 +77,13 @@ code: |
                         early_stopping_rounds=10, eval_metric="logloss")
   model.fit(X_train, y_train, eval_set=[(X_test, y_test)], verbose=False)
   print(model.best_iteration, model.score(X_test, y_test))
+deeper:
+  example: Model predicts 0.2 for a bought customer (error +0.8). Round 2 fits a shallow tree to push that spot upward by learning_rate × step.
+  maths: Additive model F_t(x) = F_{t−1}(x) + η·h_t(x), where h_t fits the negative gradient (and second-order Hessian in XGBoost) of log-loss.
+  when: Top choice for competitive tabular datasets. Lower learning rate + more rounds + early stopping typically beats defaults.
+colab_try:
+  - Lower learning_rate to 0.03 and watch best_iteration grow.
+  - Raise max_depth from 3 to 7 and compare train vs test score.
 ---
 A single shallow tree is weak: it draws a few straight cuts and misses most of the pattern. **Gradient boosting** turns many weak trees into a strong model by adding them one at a time.
 

@@ -3,7 +3,8 @@ id: apriori
 short: Apriori
 title: Apriori
 lede: Find items people buy together. Then check whether one item makes the other any more likely.
-figure: { caption: 'Two of these three baskets contain both marked items. The pair has support of two thirds.' }
+figure:
+  caption: Two of these three baskets contain both marked items. The pair has support of two thirds.
 steps_h: How Apriori works
 steps:
   - Count each item. Keep only those that meet the minimum support.
@@ -12,38 +13,44 @@ steps:
   - Split each frequent group into a rule with two sides. Filter by confidence and sort by lift.
 quick:
   steps:
-    - "Count each item in the baskets and prune the rare ones"
-    - "Build larger candidates only from the items that survived"
-    - "Scan the baskets to count candidates and prune rare pairs"
-    - "Turn frequent groups into rules scored by support, confidence, and lift"
-  caution: "High confidence can mislead when an item is already common; check lift."
+    - Count each item in the baskets and prune the rare ones
+    - Build larger candidates only from the items that survived
+    - Scan the baskets to count candidates and prune rare pairs
+    - Turn frequent groups into rules scored by support, confidence, and lift
+  caution: High confidence can mislead when an item is already common; check lift.
   scene: apriori
   words:
-    baskets: "Baskets"
-    minSup: "Min"
-    bread: "Bread"
-    milk: "Milk"
-    eggs: "Eggs"
-    tea: "Tea"
-    support: "Support"
-    confidence: "Confidence"
-    lift: "Lift"
-    skipped: "Rare skipped"
+    baskets: Baskets
+    minSup: Min
+    bread: Bread
+    milk: Milk
+    eggs: Eggs
+    tea: Tea
+    support: Support
+    confidence: Confidence
+    lift: Lift
+    skipped: Rare skipped
 caution:
   h: High confidence can be misleading
   p: If 80% of all shoppers buy milk, a rule that predicts milk with 80% confidence is no better than that baseline. Its lift is 1. Even a high lift does not prove cause and effect.
 play:
-  short: "Raise minimum support and watch which groups of items disappear first."
-  p: 'Choose a basket, then toggle its items in the editor. Try Pasta night and raise minimum support: which groups disappear first? Select a rule to see the baskets that contain both sides.'
+  short: Raise minimum support and watch which groups of items disappear first.
+  p: "Choose a basket, then toggle its items in the editor. Try Pasta night and raise minimum support: which groups disappear first? Select a rule to see the baskets that contain both sides."
 ui: {}
 quiz:
   - q: Bread and milk fail minimum support as a pair. What can Apriori skip?
-    a: [Every candidate containing both bread and milk, All candidates containing milk, Only the pair itself]
+    a:
+      - Every candidate containing both bread and milk
+      - All candidates containing milk
+      - Only the pair itself
     correct: 0
     right: Yes. A larger group cannot appear in more baskets than a subset of that group.
     wrong: Any basket with the larger group must already contain the pair.
   - q: 60% of baskets with cereal contain milk. Overall, 30% contain milk. What is the lift of cereal → milk?
-    a: ['0.5', '1', '2']
+    a:
+      - "0.5"
+      - "1"
+      - "2"
     correct: 2
     right: Yes. Divide 60% by the 30% baseline to get 2.
     wrong: Divide the rule’s confidence by the overall share of baskets with milk.
@@ -59,6 +66,10 @@ code: |
   groups = apriori(table, min_support=0.5, use_colnames=True)
   rules = association_rules(groups, metric='confidence', min_threshold=0.6)
   print(rules[['antecedents', 'consequents', 'support', 'confidence', 'lift']])
+deeper:
+  example: In 100 baskets, {bread} appears 40 times, {milk} 30 times, and {bread, milk} 20 times → support = 0.20, confidence(bread→milk) = 20/40 = 0.50, lift = 0.50/0.30 = 1.67.
+  maths: "Apriori property: if an itemset is rare, every bigger set containing it is also rare — so rare branches get pruned early."
+  when: Classic for market-basket analysis and recommendations. Use Lift > 1 to avoid trivial rules about popular items.
 ---
 Imagine four baskets. Three contain bread, and two of those also contain milk. For the rule **bread → milk**, the <mark>support</mark> is the share of all baskets with both items: 2 out of 4. The <mark>confidence</mark> is the share of bread baskets that also have milk: 2 out of 3.
 

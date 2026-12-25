@@ -4,50 +4,88 @@ model: svr
 short: SVR
 title: Support Vector Regression
 lede: Fit a smooth curve inside a tube. Points inside the tube cost nothing.
-figure: { preset: sine, seed: 2 }
+figure:
+  preset: sine
+  seed: 2
 steps:
-  - 'Draw a tube of half-width <b>epsilon</b> around the curve. A point inside the tube is “close enough” and is ignored.'
-  - 'Only points outside the tube pull on the curve. They are the <b>support vectors</b>.'
-  - '<b>C</b> sets how hard a point outside the tube can pull. A large C chases every miss.'
-  - '<b>Gamma</b> sets how bendy the curve may be. A large gamma gives a wiggly curve.'
+  - Draw a tube of half-width <b>epsilon</b> around the curve. A point inside the tube is “close enough” and is ignored.
+  - Only points outside the tube pull on the curve. They are the <b>support vectors</b>.
+  - <b>C</b> sets how hard a point outside the tube can pull. A large C chases every miss.
+  - <b>Gamma</b> sets how bendy the curve may be. A large gamma gives a wiggly curve.
 quick:
   steps:
-    - "Draw an <b>epsilon</b> tube around the curve; inside points are ignored"
-    - "Only points outside the tube pull the curve as support vectors"
-    - "Raise <b>C</b> so outside points pull harder on the curve"
-    - "Raise <b>gamma</b> to let the curve bend more tightly"
-  caution: "Tiny epsilon, high C, and high gamma make the curve memorise noise."
+    - Draw an <b>epsilon</b> tube around the curve; inside points are ignored
+    - Only points outside the tube pull the curve as support vectors
+    - Raise <b>C</b> so outside points pull harder on the curve
+    - Raise <b>gamma</b> to let the curve bend more tightly
+  caution: Tiny epsilon, high C, and high gamma make the curve memorise noise.
   scene: svr
   words:
-    tube: "Tube (±ε)"
-    sv: "Pullers"
-    cHigh: "High C"
-    gHigh: "High gamma"
+    tube: Tube (±ε)
+    sv: Pullers
+    cHigh: High C
+    gHigh: High gamma
 caution:
   h: Three settings, one balance
-  p: 'Small epsilon, large C and large gamma all push the curve to follow every point, which <mark>memorises noise</mark>. A wide tube, small C or small gamma push it toward a flat, simple curve. Look at the test R² as you move each one.'
+  p: Small epsilon, large C and large gamma all push the curve to follow every point, which <mark>memorises noise</mark>. A wide tube, small C or small gamma push it toward a flat, simple curve. Look at the test R² as you move each one.
 play:
-  short: "Widen the tube and watch the curve flatten as more points fit inside."
-  p: 'Widen the tube with the epsilon slider and watch the curve relax. Then raise C and gamma to see it tighten around the points. The dashed lines are the edges of the tube.'
+  short: Widen the tube and watch the curve flatten as more points fit inside.
+  p: Widen the tube with the epsilon slider and watch the curve relax. Then raise C and gamma to see it tighten around the points. The dashed lines are the edges of the tube.
   preset: sine
   seed: 5
   hints:
-    low: { max: 0.01, text: 'Almost no tube: every point pulls on the curve.' }
-    high: { min: 0.13, text: 'A wide tube: most points sit inside it, so the curve goes nearly flat.' }
+    low:
+      max: 0.01
+      text: "Almost no tube: every point pulls on the curve."
+    high:
+      min: 0.13
+      text: "A wide tube: most points sit inside it, so the curve goes nearly flat."
+  missions:
+    - id: wide
+      text: Widen epsilon above 0.13.
+      done: Most points fall inside the tube and lose their outer support-vector ring.
+      check: param>=0.13
+    - id: narrow
+      text: Shrink epsilon to 0.01 or less.
+      done: Almost every point falls outside the tube and pulls on the curve.
+      check: param<=0.01
+    - id: outliers
+      text: Try the Outliers preset.
+      done: Compare how SVR handles outliers vs a high-degree polynomial.
+      check: preset:outliers
 beat:
   preset: sine
   seed: 3
-  start: { epsilon: 0.15, C: 0, gamma: 0 }
+  start:
+    epsilon: 0.15
+    C: 0
+    gamma: 0
   target: 0.92
 quiz:
-  - q: 'You widen the epsilon tube. What happens to the support vectors?'
+  - q: You widen the epsilon tube. What happens to the support vectors?
     a:
       - There are fewer of them, because more points sit inside the tube
       - There are more of them
       - Nothing changes
     correct: 0
-    right: 'Right. A point inside the tube gets no weight at all, so a wider tube leaves fewer support vectors and a simpler curve.'
-    wrong: 'Not quite. Go to Play, widen the tube and notice how many points it swallows.'
+    right: Right. A point inside the tube gets no weight at all, so a wider tube leaves fewer support vectors and a simpler curve.
+    wrong: Not quite. Go to Play, widen the tube and notice how many points it swallows.
+    why:
+      - Right. Points inside the tube cost zero and are no longer support vectors.
+      - A wider tube swallows more points, so fewer stay outside it.
+      - Epsilon directly sets which points count as misses.
+  - q: Why does SVR need StandardScaler on both X and y?
+    a:
+      - Because the kernel uses distances in X and the epsilon tube uses width in y
+      - Because SVR only works on integers
+      - It does not — scaling y is optional
+    correct: 0
+    right: Right. Without scaling y, a fixed epsilon like 0.1 would be tiny for house prices or huge for probabilities.
+    wrong: Not quite. Both the kernel distance (X) and the tube width (y) depend directly on feature scale.
+    why:
+      - Right. Both the kernel (X) and the epsilon tube (y) depend on the scale of the numbers.
+      - SVR works on continuous real numbers, not integers.
+      - Leaving y unscaled breaks the meaning of epsilon=0.1.
 code: |
   from sklearn.preprocessing import StandardScaler
   from sklearn.svm import SVR
@@ -60,6 +98,22 @@ code: |
   regressor.fit(X_train, y_train)
   y_pred = sc_y.inverse_transform(regressor.predict(sc_X.transform(X_test)).reshape(-1, 1))
 compare: polynomial
+deeper:
+  example: If epsilon = 0.1 and the curve predicts 0.50, points between 0.40 and 0.60 pay zero penalty. A point at 0.75 sits outside the tube and pulls the curve up.
+  maths: Minimises ½‖w‖² + C Σ max(0, |yᵢ − f(xᵢ)| − ε). Using an RBF kernel K(x, x′) = exp(−γ‖x−x′‖²) bends the curve smoothly.
+  when: Strong on small-to-medium noisy curved datasets when you want robustness to tiny jitter. Always scale both X and y.
+colab_try:
+  - Print len(regressor.support_) as you change epsilon from 0.01 to 0.5.
+  - Skip sc_y scaling and watch what happens to the predictions.
+predict:
+  preset: sine
+  seed: 5
+  options:
+    - linear
+    - tree
+    - svr
+  answer: 2
+  why: SVR draws a smooth curve wrapped inside a dashed epsilon tube — unlike a straight line or flat steps.
 ---
 Support vector regression tolerates small mistakes. You choose a tube of width <b>epsilon</b> around the curve. A training point inside the tube costs nothing, so the curve is not tugged by every little wobble. Only the points outside the tube pull on it.
 

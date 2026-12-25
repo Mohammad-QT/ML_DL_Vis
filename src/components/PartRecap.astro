@@ -1,0 +1,79 @@
+---
+// At-a-glance comparison table shown at the end of Part 2 (Regression) and Part 3 (Classification).
+import { common, href, type Lang } from '../i18n/ui';
+
+interface Props { lang: Lang; kind: 'reg' | 'cls' }
+const { lang, kind } = Astro.props;
+const c = common[lang];
+const m = (id: string) => c[`m_${id}` as keyof typeof c];
+
+interface Row { id: string; shape: string; scale: 'yes' | 'no' | 'some'; curve: 'yes' | 'no' | 'some'; knob: string; exp: 'yes' | 'no' | 'some'; cmp: string }
+
+const REG_ROWS: Row[] = [
+  { id: 'linear', shape: c.rs_linear, scale: 'no', curve: 'no', knob: '—', exp: 'yes', cmp: 'polynomial' },
+  { id: 'multiple', shape: lang === 'ar' ? 'مستوى متعدد الأبعاد' : 'Flat hyperplane', scale: 'no', curve: 'no', knob: '—', exp: 'yes', cmp: 'linear' },
+  { id: 'polynomial', shape: c.rs_polynomial, scale: 'yes', curve: 'yes', knob: 'Degree', exp: 'some', cmp: 'linear' },
+  { id: 'svr', shape: c.rs_svr, scale: 'yes', curve: 'yes', knob: 'Epsilon, C, Gamma', exp: 'no', cmp: 'polynomial' },
+  { id: 'tree', shape: c.rs_tree, scale: 'no', curve: 'yes', knob: 'Max depth', exp: 'yes', cmp: 'forest' },
+  { id: 'forest', shape: c.rs_forest, scale: 'no', curve: 'yes', knob: 'Trees', exp: 'no', cmp: 'tree' },
+];
+
+const CLS_ROWS: Row[] = [
+  { id: 'logistic', shape: c.s_logistic, scale: 'yes', curve: 'no', knob: '—', exp: 'yes', cmp: 'knn' },
+  { id: 'knn', shape: c.s_knn, scale: 'yes', curve: 'yes', knob: 'K', exp: 'yes', cmp: 'ksvm' },
+  { id: 'svm', shape: c.s_svm, scale: 'yes', curve: 'no', knob: 'C', exp: 'some', cmp: 'logistic' },
+  { id: 'ksvm', shape: c.s_ksvm, scale: 'yes', curve: 'yes', knob: 'Gamma, C', exp: 'no', cmp: 'svm' },
+  { id: 'nb', shape: c.s_nb, scale: 'no', curve: 'some', knob: '—', exp: 'yes', cmp: 'logistic' },
+  { id: 'tree', shape: c.s_tree, scale: 'no', curve: 'yes', knob: 'Max depth', exp: 'yes', cmp: 'forest' },
+  { id: 'forest', shape: c.s_forest, scale: 'no', curve: 'yes', knob: 'Trees', exp: 'no', cmp: 'tree' },
+];
+
+const rows = kind === 'reg' ? REG_ROWS : CLS_ROWS;
+const yn = (v: 'yes' | 'no' | 'some') => (v === 'yes' ? c.recap_yes : v === 'no' ? c.recap_no : c.recap_some);
+---
+<section class="sheet recap">
+  <h2 class="display">{c.recap_h}</h2>
+  <div class="recap-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>{c.recap_col_model}</th>
+          <th>{c.recap_col_shape}</th>
+          <th>{c.recap_col_scale}</th>
+          <th>{c.recap_col_curve}</th>
+          <th>{c.recap_col_knob}</th>
+          <th>{c.recap_col_exp}</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map(r => (
+          <tr>
+            <td><b>{m(r.id)}</b></td>
+            <td class="muted">{r.shape}</td>
+            <td><span class:list={['pill', r.scale]}>{yn(r.scale)}</span></td>
+            <td><span class:list={['pill', r.curve]}>{yn(r.curve)}</span></td>
+            <td class="mono">{r.knob}</td>
+            <td><span class:list={['pill', r.exp]}>{yn(r.exp)}</span></td>
+            <td><a class="chip" href={href(lang, `compare/?${kind === 'reg' ? 'task=reg&' : ''}a=${r.id}&b=${r.cmp}`)}>{c.recap_compare}</a></td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<style>
+  .recap { margin-top: 22px; padding: 24px 28px; }
+  .recap h2 { font-size: 26px; margin-bottom: 14px; }
+  .recap-scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+  th { text-align: start; font: 600 12px var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: .04em; padding: 8px 10px; border-bottom: 1.5px solid var(--rule); white-space: nowrap; }
+  :global(html[dir="rtl"]) th { letter-spacing: 0; font-family: var(--body); }
+  td { padding: 10px; border-bottom: 1px solid var(--rule); vertical-align: middle; }
+  tr:last-child td { border-bottom: 0; }
+  .pill { display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 12.5px; font-weight: 700; background: var(--paper); color: var(--muted); white-space: nowrap; }
+  .pill.yes { background: rgba(15, 122, 78, .15); color: var(--ok); }
+  .pill.no { background: rgba(200, 51, 78, .12); color: var(--bad); }
+  td a.chip { text-decoration: none; font-size: 13px; white-space: nowrap; }
+</style>

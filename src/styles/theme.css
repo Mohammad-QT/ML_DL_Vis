@@ -94,6 +94,11 @@ html[dir="rtl"] mark { background-position: 100% 0; }
 .iconbtn { width: 36px; height: 34px; border: 1.5px solid var(--rule); background: var(--sheet); border-radius: 10px; color: var(--ink); cursor: pointer; display: grid; place-items: center; }
 .iconbtn svg { width: 18px; height: 18px; }
 .iconbtn .sun { display: none; } :root[data-theme="dark"] .iconbtn .sun { display: block; } :root[data-theme="dark"] .iconbtn .moon { display: none; }
+.topchip { font-size: 13px; padding: 5px 10px; white-space: nowrap; }
+.pwa-bar { position: fixed; inset-inline: 16px; bottom: 18px; margin: 0 auto; max-width: 460px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-radius: 14px; background: var(--ink); color: var(--sheet); border: 1.5px solid var(--rule); box-shadow: 0 8px 28px rgba(0, 0, 0, .35); z-index: 70; font-size: 14px; font-weight: 700; }
+.pwa-bar[hidden] { display: none; }
+.btn.small { min-height: 34px; padding: 4px 12px; font-size: 13.5px; }
+@media (max-width: 600px) { .topchip { font-size: 12px; padding: 4px 8px; } .topbar { gap: 8px; } }
 
 /* sheets & buttons */
 .sheet { background: var(--sheet); border: 1.5px solid var(--rule); border-radius: 20px; box-shadow: 0 5px 0 var(--lift); transition: background-color .25s, border-color .25s; }

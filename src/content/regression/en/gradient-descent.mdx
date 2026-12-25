@@ -4,32 +4,35 @@ model: linear
 short: Gradient descent
 title: Gradient descent
 lede: Fit a line by taking one step at a time toward lower error.
-figure: { preset: line, seed: 8, caption: 'The fitted line after 25 updates' }
+figure:
+  preset: line
+  seed: 8
+  caption: The fitted line after 25 updates
 steps:
-  - 'Start with a slope and an intercept. Together, they define the line.'
-  - 'Use all the training points to measure the mean squared error and its gradient.'
-  - 'Move the slope and intercept against the gradient. The <b>learning rate</b> scales that move.'
-  - 'Repeat. The dots on the contour plot show the line’s settings at each step.'
+  - Start with a slope and an intercept. Together, they define the line.
+  - Use all the training points to measure the mean squared error and its gradient.
+  - Move the slope and intercept against the gradient. The <b>learning rate</b> scales that move.
+  - Repeat. The dots on the contour plot show the line’s settings at each step.
 quick:
   steps:
-    - "Start with a guess for the line’s slope and intercept"
-    - "Measure the error across all points and find the slope"
-    - "Take a downhill step scaled by the <b>learning rate</b>"
-    - "Repeat until the steps shrink near the bottom"
-  caution: "Too small a learning rate crawls; too large a rate overshoots the bottom."
+    - Start with a guess for the line’s slope and intercept
+    - Measure the error across all points and find the slope
+    - Take a downhill step scaled by the <b>learning rate</b>
+    - Repeat until the steps shrink near the bottom
+  caution: Too small a learning rate crawls; too large a rate overshoots the bottom.
   scene: gradient-descent
   words:
-    lossCurve: "Loss curve"
-    fit: "Fitted line"
-    slope: "Slope"
-    step: "Step {n}"
-    bottom: "At the bottom"
+    lossCurve: Loss curve
+    fit: Fitted line
+    slope: Slope
+    step: Step {n}
+    bottom: At the bottom
 caution:
   h: The step size can make or break the fit
-  p: 'A tiny learning rate barely moves the line. A large one can step past the bottom, making the loss grow instead of shrink.'
+  p: A tiny learning rate barely moves the line. A large one can step past the bottom, making the loss grow instead of shrink.
 play:
-  short: "Change the learning rate, then run training and see whether the loss falls."
-  p: 'Press Step and watch the line and the contour dot move together. Reset and try Run at each end of the learning-rate slider. Does the loss fall faster, or does it grow?'
+  short: Change the learning rate, then run training and see whether the loss falls.
+  p: Press Step and watch the line and the contour dot move together. Reset and try Run at each end of the learning-rate slider. Does the loss fall faster, or does it grow?
   preset: line
   seed: 8
 ui:
@@ -52,12 +55,18 @@ ui:
   capped: Reached the 200-step limit. Reset to compare another rate.
 quiz:
   - q: What tells the line which way to move?
-    a: ['The direction opposite the gradient', 'The learning rate alone', 'The last training point alone']
+    a:
+      - The direction opposite the gradient
+      - The learning rate alone
+      - The last training point alone
     correct: 0
     right: Right. The gradient points toward steepest increase, so the update goes the other way.
     wrong: The gradient gives the direction. The learning rate sets how far the update moves.
   - q: What can happen when the learning rate is too large?
-    a: ['The line always settles sooner', 'The updates overshoot and the loss grows', 'The gradient becomes exactly zero']
+    a:
+      - The line always settles sooner
+      - The updates overshoot and the loss grows
+      - The gradient becomes exactly zero
     correct: 1
     right: Right. Overshooting can take the line to settings with worse error.
     wrong: A bigger step can jump past the best settings and increase the loss.
@@ -70,6 +79,10 @@ code: |
   regressor.fit(X_train, y_train)
   y_pred = regressor.predict(X_test)
 compare: linear
+deeper:
+  example: If slope = 4 and learning rate η = 0.1, the weight shifts by −0.1 × 4 = −0.4. If η = 2.0, it overshoots straight up the opposite wall.
+  maths: w ← w − η · ∂L/∂w. For MSE loss L = (1/n)Σ(wx+b−y)², the gradient points uphill, so subtracting it steps downhill.
+  when: Powers linear/logistic models on huge data and all neural networks. Always tune learning rate and scale features first.
 ---
 In linear regression, every slope and intercept gives a different line and a different error. Picture all those errors as heights on a hill map. <mark>Gradient descent</mark> starts at one spot and takes steps downhill. Close to the best line, the map levels out and the steps shrink.
 

@@ -4,56 +4,108 @@ model: tree
 short: Decision tree
 title: Decision Tree Regression
 lede: Cut the x-axis into pieces and predict the average of each piece.
-figure: { preset: steps, seed: 6 }
+figure:
+  preset: steps
+  seed: 6
 steps:
-  - 'Try every cut of the form “is x below this value?”.'
-  - 'Keep the cut that makes the two sides most similar in y (the smallest squared error).'
-  - 'Repeat inside each side until the tree reaches its <b>max depth</b>.'
-  - 'A new x lands in one piece, and the answer is the average y of that piece.'
+  - Try every cut of the form “is x below this value?”.
+  - Keep the cut that makes the two sides most similar in y (the smallest squared error).
+  - Repeat inside each side until the tree reaches its <b>max depth</b>.
+  - A new x lands in one piece, and the answer is the average y of that piece.
 quick:
   steps:
-    - "Try cuts along x like “is x below this value?”"
-    - "Pick the cut that gives the flattest y in each side"
-    - "Split each side again until you hit <b>max depth</b>"
-    - "Drop a new x into one piece and predict its average y"
-  caution: "A deep tree builds one step per point and memorises noise."
+    - Try cuts along x like “is x below this value?”
+    - Pick the cut that gives the flattest y in each side
+    - Split each side again until you hit <b>max depth</b>
+    - Drop a new x into one piece and predict its average y
+  caution: A deep tree builds one step per point and memorises noise.
   scene: 2-tree
   words:
-    ask: "Cut?"
-    step1: "2 steps"
-    step2: "4 steps"
-    avg: "Piece mean"
+    ask: Cut?
+    step1: 2 steps
+    step2: 4 steps
+    avg: Piece mean
 caution:
   h: A deep tree memorises
-  p: 'Each extra level doubles the number of steps. Left alone, the tree ends up with <mark>one step per training point</mark>, so train R² is perfect and test R² falls. The curve is also always a staircase, even when the real trend is smooth.'
+  p: Each extra level doubles the number of steps. Left alone, the tree ends up with <mark>one step per training point</mark>, so train R² is perfect and test R² falls. The curve is also always a staircase, even when the real trend is smooth.
 play:
-  short: "Increase the tree depth and watch the fitted line gain more steps."
-  p: 'Start at depth 1: a single cut and two flat steps. Raise the depth and watch the staircase grow. Try the Steps preset, then the Straight line.'
+  short: Increase the tree depth and watch the fitted line gain more steps.
+  p: "Start at depth 1: a single cut and two flat steps. Raise the depth and watch the staircase grow. Try the Steps preset, then the Straight line."
   preset: steps
   seed: 3
   hints:
-    low: { max: 1, text: 'One cut, two steps. Crude, but you can see where it cut.' }
-    high: { min: 8, text: 'Deep tree: close to one step per point. Compare Train and Test.' }
+    low:
+      max: 1
+      text: One cut, two steps. Crude, but you can see where it cut.
+    high:
+      min: 8
+      text: "Deep tree: close to one step per point. Compare Train and Test."
+  missions:
+    - id: d1
+      text: Set max depth to 1.
+      done: Just two flat averages — easy to see the single cut on x.
+      check: param<=1
+    - id: d8
+      text: Raise max depth to 8 or higher.
+      done: The tree starts chasing every wiggle with tiny flat steps.
+      check: param>=8
+    - id: line
+      text: Switch to Straight line.
+      done: Notice how even a smooth line turns into a staircase under a tree.
+      check: preset:line
 beat:
   preset: steps
   seed: 3
-  start: { depth: 1 }
+  start:
+    depth: 1
   target: 0.95
 quiz:
-  - q: 'What does a regression tree predict inside one of its pieces?'
+  - q: What does a regression tree predict inside one of its pieces?
     a:
       - The most common y value
       - The average y of the training points in that piece
       - A straight line through the points in that piece
     correct: 1
-    right: 'Right. Every piece predicts one flat value: the average of its training points. That is why the curve is a staircase.'
-    wrong: 'Not quite. A classification tree takes a vote, but a regression tree averages. Look at the flat steps on the board.'
+    right: "Right. Every piece predicts one flat value: the average of its training points. That is why the curve is a staircase."
+    wrong: Not quite. A classification tree takes a vote, but a regression tree averages. Look at the flat steps on the board.
+    why:
+      - Voting/mode is for classification; regression trees take the mean.
+      - Right. That constant average inside each leaf creates the staircase.
+      - A standard CART tree is flat in each piece, not sloped.
+  - q: Does a decision tree regressor extrapolate a rising trend past the largest x it saw?
+    a:
+      - Yes, it keeps rising at the same slope
+      - No, it stays flat at the value of the rightmost leaf
+      - It resets back to zero
+    correct: 1
+    right: Right. Beyond the training range every point falls into the edge leaf and gets its constant average.
+    wrong: "Not quite. Look at the far left and far right ends of the board: the step is completely flat."
+    why:
+      - Only models with a slope (like linear regression) extrapolate a trend.
+      - Right. Trees always flatten out at the edges of the training data.
+      - It returns the last leaf average, not zero.
 code: |
   from sklearn.tree import DecisionTreeRegressor
   regressor = DecisionTreeRegressor(max_depth=4, random_state=0)
   regressor.fit(X_train, y_train)
   y_pred = regressor.predict(X_test)
 compare: forest
+deeper:
+  example: A leaf holds 4 points with y = [10, 12, 14, 16]. The tree predicts their mean (13) for every new x landing in that interval.
+  maths: At each node, pick feature and threshold t minimising weighted MSE = (n_L/n)·Var(L) + (n_R/n)·Var(R).
+  when: Great for sudden jumps/step patterns and zero scaling needed. Avoid deep unpruned trees on noisy smooth curves.
+colab_try:
+  - Try max_depth=2, 5, and None — compare train R² and test R².
+  - Predict on an x value far beyond your training data and see it stay flat.
+predict:
+  preset: steps
+  seed: 6
+  options:
+    - polynomial
+    - linear
+    - tree
+  answer: 2
+  why: The sharp horizontal-and-vertical staircase is the signature of a decision tree regressor.
 ---
 A regression tree plays <mark>twenty questions</mark> with x. Each question cuts the x-axis in two, and in the end every piece predicts the <b>average</b> y of the training points that fell inside it. That gives a staircase.
 

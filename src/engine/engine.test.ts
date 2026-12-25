@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MODEL_NAMES, fitModel, score, Store, rng, gauss, type Sample } from './index';
+import { MODEL_NAMES, fitModel, score, confusion, Store, rng, gauss, type Sample } from './index';
 
 // Two well separated groups: any reasonable classifier should get (almost) all of them.
 function separable(seed = 1): Sample[] {
@@ -88,10 +88,68 @@ describe('Store', () => {
       expect(p.y).toBeGreaterThan(0); expect(p.y).toBeLessThan(1);
     }
   });
+
+  it('supports reset, move, and removeAt', () => {
+    const s = new Store();
+    s.preset('blobs', 7);
+    const snap = s.points.map(p => ({ ...p }));
+    const n = snap.length;
+    s.add(0.5, 0.5, 1);
+    expect(s.points).toHaveLength(n + 1);
+    s.move(0, 1.5, -0.5);
+    expect(s.points[0].x).toBeLessThanOrEqual(0.985);
+    expect(s.points[0].y).toBeGreaterThanOrEqual(0.015);
+    const removed = s.removeAt(n);
+    expect(removed?.c).toBe(1);
+    expect(s.removeAt(-1)).toBeNull();
+    s.reset();
+    expect(s.points).toEqual(snap);
+  });
+});
+
+describe('introspection', () => {
+  it('svm exposes margin and supportVectors', () => {
+    const m = fitModel('svm', { C: 1 }, separable());
+    expect(typeof m.margin?.(0.5, 0.5)).toBe('number');
+    expect(m.supportVectors?.().length).toBeGreaterThan(0);
+  });
+
+  it('ksvm exposes margin, supportVectors, and gamma', () => {
+    const m = fitModel('ksvm', { C: 1, gamma: 0.5 }, separable());
+    expect(typeof m.margin?.(0.5, 0.5)).toBe('number');
+    expect(m.supportVectors?.().length).toBeGreaterThan(0);
+    expect(m.gamma).toBeCloseTo(Math.pow(10, 0.5), 6);
+  });
+
+  it('tree exposes treeRoot with node counts', () => {
+    const train = separable();
+    const m = fitModel('tree', { depth: 3 }, train);
+    const root = m.treeRoot?.();
+    expect(root).toBeDefined();
+    expect(root!.n).toBe(train.length);
+  });
+
+  it('nb exposes gaussians for both classes', () => {
+    const m = fitModel('nb', {}, separable());
+    const gs = m.gaussians?.();
+    expect(gs).toHaveLength(2);
+    expect(gs!.every(g => g.sx > 0 && g.sy > 0)).toBe(true);
+  });
 });
 
 describe('score', () => {
   it('is null for no points', () => {
     expect(score({ predict: () => 1 }, [])).toBeNull();
+  });
+
+  it('computes confusion matrix counts accurately', () => {
+    const pts: Sample[] = [
+      { x: 0, y: 0, c: 1 }, // TP
+      { x: 1, y: 0, c: 0 }, // FP
+      { x: 0, y: 1, c: 1 }, // FN
+      { x: 1, y: 1, c: 0 }, // TN
+    ];
+    const model = { predict: (_x: number, y: number) => (y < 0.5 ? 0.9 : 0.1) };
+    expect(confusion(model, pts)).toEqual({ tp: 1, fp: 1, fn: 1, tn: 1 });
   });
 });

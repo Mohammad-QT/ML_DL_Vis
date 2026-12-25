@@ -1,11 +1,14 @@
 ---
 // A live classification board. `variant="play"` is the full playground (scores, setting slider,
-// class picker, presets); `variant="figure"` is a small static drawing of one model on fixed data.
+// class picker, presets, diagnostics, confusion matrix, Undo/Reset, optional tree flowchart & missions);
+// `variant="figure"` is a small static drawing of one model on fixed data.
 import { MODELS, defaults, type ModelName, type ParamSpec, type Params, type PresetName } from '../engine';
 import { common, type Lang } from '../i18n/ui';
 import Dock from './Dock.astro';
 import BottomSheet from './BottomSheet.astro';
 import { ICON } from '../ui/icons';
+
+export interface Mission { id: string; text: string; done: string; check: string }
 
 interface Props {
   lang: Lang;
@@ -22,13 +25,15 @@ interface Props {
   paramLabel?: string;
   /** Hint under the slider when the value is at or below `low.max` / at or above `high.min`. */
   hints?: { low?: { max: number; text: string }; high?: { min: number; text: string } };
+  /** Optional guided experiment checklist shown under the board in play mode. */
+  missions?: Mission[];
   height?: string;
   cell?: number;
   dot?: number;
   tint?: number;
 }
 const {
-  lang, model, preset = 'blobs', seed = 3, variant = 'play', challenge, paramLabel, hints = {},
+  lang, model, preset = 'blobs', seed = 3, variant = 'play', challenge, paramLabel, hints = {}, missions = [],
   height = variant === 'figure' ? '190px' : '440px', cell, dot, tint,
 } = Astro.props;
 const t = common[lang];
@@ -39,82 +44,164 @@ const spec = paramName ? specs[paramName] : undefined;
 const log = !!spec?.log;
 /** Settings marked `log` are log10 values: show the real number, e.g. 10 instead of 1. */
 const show = (v: number) => (log ? String(Number((10 ** v).toPrecision(2))) : String(v));
-const config = { model, params, preset, seed, variant, paramName, hints, cell, dot, tint, log, target: challenge?.target };
+const isSvm = model === 'svm' || model === 'ksvm';
+const isNb = model === 'nb';
+const isTree = model === 'tree' && !challenge;
+const config = {
+  model, params, preset, seed, variant, paramName, hints, cell, dot, tint, log, target: challenge?.target,
+  labels: {
+    cls_a: t.cls_a, cls_b: t.cls_b,
+    diag_over: t.diag_over, diag_under: t.diag_under, diag_good: t.diag_good,
+    cm_correct: t.cm_correct, cm_missed: t.cm_missed,
+    cm_tp: t.cm_tp, cm_fp: t.cm_fp, cm_fn: t.cm_fn, cm_tn: t.cm_tn,
+    ro_votes: t.ro_votes,
+  },
+};
 const presets = ['blobs', 'moons', 'circles', 'xor'] as const;
 const uid = `pg${Math.random().toString(36).slice(2, 8)}`;
 ---
 {variant === 'figure' ? (
   <canvas class="board" data-board data-config={JSON.stringify(config)} style={`height:${height};cursor:default`} aria-hidden="true"></canvas>
 ) : (
-  <div class="play pg" data-board data-config={JSON.stringify(config)}>
-    <div class="frame">
-      <canvas class="board" role="img" aria-label={t.board_label} style={`height:${height}`}></canvas>
-      <div class="hud" aria-hidden="true"><span>{t.train}<b data-role="train">–</b></span><span>{t.test}<b data-role="test">–</b></span></div>
-      <div class="under"><span class="on-mouse">{t.hint_add}</span><span class="on-touch">{t.hint_tap}</span></div>
-    </div>
-    <div class="side">
-      {!challenge && <p class="tip">{t.tip_dock}</p>}
-      <div class="box scores" aria-live="polite">
-        <div><small>{t.train}</small><div class="num" data-role="train">–</div></div>
-        <div><small>{t.test}</small><div class="num" data-role="test">–</div></div>
+  <div class="boardwrap" data-board-wrap>
+    <div class="play pg" data-board data-config={JSON.stringify(config)}>
+      <div class="frame">
+        <canvas class="board" role="img" aria-label={t.board_label} style={`height:${height}`}></canvas>
+        <div class="hud" aria-hidden="true"><span>{t.train}<b data-role="train">–</b></span><span>{t.test}<b data-role="test">–</b></span></div>
+        <div class="under">
+          <span class="ro mono" data-role="readout" hidden></span>
+          <span data-role="hintbar"><span class="on-mouse">{t.hint_add} {!challenge && t.hint_drag}</span><span class="on-touch">{t.hint_tap}</span></span>
+        </div>
       </div>
-      {spec && (
-        <div class="box pbox">
-          <label class="pctl" data-phone="param">
-            <span class="label"><span>{paramLabel ?? paramName}</span> <span class="sep">·</span> <b data-role="pval">{show(params[paramName])}</b></span>
-            <input type="range" data-role="param" min={spec.min} max={spec.max} step={spec.step} value={params[paramName]}>
-          </label>
-          <div class="hint" data-role="hint"></div>
+      <div class="side">
+        {!challenge && <p class="tip">{t.tip_dock}</p>}
+        <div class="box scores" aria-live="polite">
+          <div><small>{t.train}</small><div class="num" data-role="train">–</div></div>
+          <div><small>{t.test}</small><div class="num" data-role="test">–</div></div>
+          <div class="diag" data-role="diag" hidden></div>
+        </div>
+        {spec && (
+          <div class="box pbox">
+            <label class="pctl" data-phone="param">
+              <span class="label"><span>{paramLabel ?? paramName}</span> <span class="sep">·</span> <b data-role="pval">{show(params[paramName])}</b></span>
+              <input type="range" data-role="param" min={spec.min} max={spec.max} step={spec.step} value={params[paramName]}>
+            </label>
+            <div class="hint" data-role="hint"></div>
+          </div>
+        )}
+        {!spec && <div class="box"><span class="hint">{t.p_none}</span></div>}
+        {challenge && (
+          <div class="box goal">
+            <span class="label">{t.goal}</span>
+            <div class="num">{t.goal_test.replace('{t}', String(challenge.target))}</div>
+            <p class="win" data-role="win" hidden>{t.win}</p>
+            <p class="win" data-role="won" hidden>{t.win_before}</p>
+          </div>
+        )}
+        {!challenge && <>
+          <div class="box clsbox"><span class="label">{t.adding}</span><div class="chips">
+            <button class="chip on" data-cls="0" aria-pressed="true"><span class="swatch a"></span><span>{t.cls_a}</span></button>
+            <button class="chip" data-cls="1" aria-pressed="false"><span class="swatch b"></span><span>{t.cls_b}</span></button>
+          </div></div>
+          <div class="box databox" data-phone="data"><span class="label">{t.data}</span><div class="chips">
+            {presets.map(p => <button class:list={['chip', { on: p === preset }]} data-preset={p}>{t[`d_${p}`]}</button>)}
+            <button class="chip act" data-role="resplit">{t.resplit}</button>
+            <button class="chip act" data-role="reset">{t.reset}</button>
+            <button class="chip act" data-role="clear">{t.clear}</button>
+            <button class="chip act" data-role="undo" disabled>{t.undo}</button>
+          </div></div>
+          <div class="box"><div class="chips">
+            <button class="chip" data-role="mistakes" aria-pressed="false">{t.show_mistakes}</button>
+            {isNb && <button class="chip" data-role="ovals" aria-pressed="true">{t.show_ovals}</button>}
+          </div></div>
+          <div class="box cm" data-role="cm" hidden>
+            <span class="label">{t.cm_title}</span>
+            <div class="cm-sum" data-role="cmsum"></div>
+            <div class="cm-grid mono" data-role="cmgrid"></div>
+          </div>
+        </>}
+        <p class="legend">
+          <span class="swatch ring"></span><span>{t.legend_test}</span>
+          {isSvm && <span> <span class="swatch sv"></span>{t.legend_sv}</span>}
+        </p>
+      </div>
+      <Dock label={t.board_label.split('.')[0]}>
+        {spec && <div class="dk-param" data-slot="param"></div>}
+        <div class="dk-row">
+          {!challenge && <button type="button" class="dbtn grow flip" data-role="flip" aria-label={t.flip.replace('{c}', t.cls_a)} data-label={t.flip}><span class="swatch a"></span><span class="nm">{t.cls_a}</span></button>}
+          {challenge && <span class="grow"></span>}
+          {!challenge && <button type="button" class="dbtn" data-role="undo" disabled aria-label={t.undo} title={t.undo}><Fragment set:html={ICON.undo} /></button>}
+          <button type="button" class="dbtn" data-role="full" aria-pressed="false" aria-label={t.full} title={t.full} data-off={t.full_exit}><Fragment set:html={ICON.full} /></button>
+          {!challenge && <button type="button" class="dbtn" data-sheet-open={`${uid}-data`} aria-expanded="false" aria-controls={`${uid}-data`}><span>{t.data_more}</span><Fragment set:html={ICON.down} /></button>}
+        </div>
+      </Dock>
+      {!challenge && <BottomSheet id={`${uid}-data`} title={t.data} closeLabel={t.close}><div data-slot="data"></div></BottomSheet>}
+
+      {isTree && (
+        <div class="treeviz" data-role="treeviz">
+          <div class="tv-head"><b>{t.tree_h}</b><span class="muted">{t.tree_note}</span></div>
+          <div class="tv-svg" data-role="treesvg"></div>
         </div>
       )}
-      {!spec && <div class="box"><span class="hint">{t.p_none}</span></div>}
-      {challenge && (
-        <div class="box goal">
-          <span class="label">{t.goal}</span>
-          <div class="num">{t.goal_test.replace('{t}', String(challenge.target))}</div>
-          <p class="win" data-role="win" hidden>{t.win}</p>
-          <p class="win" data-role="won" hidden>{t.win_before}</p>
+
+      {!challenge && missions.length > 0 && (
+        <div class="missions" data-role="missions">
+          <span class="label">{t.missions_h}</span>
+          <ul>
+            {missions.map(m => (
+              <li data-mission={m.id} data-check={m.check}>
+                <span class="mcheck" aria-hidden="true"></span>
+                <span class="mbody"><b>{m.text}</b><small class="mdone" hidden>{m.done}</small></span>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
-      {!challenge && <><div class="box clsbox"><span class="label">{t.adding}</span><div class="chips">
-        <button class="chip on" data-cls="0" aria-pressed="true"><span class="swatch a"></span><span>{t.cls_a}</span></button>
-        <button class="chip" data-cls="1" aria-pressed="false"><span class="swatch b"></span><span>{t.cls_b}</span></button>
-      </div></div>
-      <div class="box databox" data-phone="data"><span class="label">{t.data}</span><div class="chips">
-        {presets.map(p => <button class:list={['chip', { on: p === preset }]} data-preset={p}>{t[`d_${p}`]}</button>)}
-          <button class="chip act" data-role="resplit">{t.resplit}</button>
-          <button class="chip act" data-role="clear">{t.clear}</button>
-          <button class="chip act" data-role="undo" disabled>{t.undo}</button>
-      </div></div></>}
-      <p class="legend"><span class="swatch ring"></span><span>{t.legend_test}</span></p>
     </div>
-    <Dock label={t.board_label.split('.')[0]}>
-      {spec && <div class="dk-param" data-slot="param"></div>}
-      <div class="dk-row">
-        {!challenge && <button type="button" class="dbtn grow flip" data-role="flip" aria-label={t.flip.replace('{c}', t.cls_a)} data-label={t.flip}><span class="swatch a"></span><span class="nm">{t.cls_a}</span></button>}
-        {challenge && <span class="grow"></span>}
-        {!challenge && <button type="button" class="dbtn" data-role="undo" disabled aria-label={t.undo} title={t.undo}><Fragment set:html={ICON.undo} /></button>}
-        <button type="button" class="dbtn" data-role="full" aria-pressed="false" aria-label={t.full} title={t.full} data-off={t.full_exit}><Fragment set:html={ICON.full} /></button>
-        {!challenge && <button type="button" class="dbtn" data-sheet-open={`${uid}-data`} aria-expanded="false" aria-controls={`${uid}-data`}><span>{t.data_more}</span><Fragment set:html={ICON.down} /></button>}
-      </div>
-    </Dock>
-    {!challenge && <BottomSheet id={`${uid}-data`} title={t.data} closeLabel={t.close}><div data-slot="data"></div></BottomSheet>}
   </div>
 )}
 
 <style>
-  .play { display: grid; grid-template-columns: 1fr 250px; gap: 20px; margin-top: 16px; }
+  .boardwrap { margin-top: 16px; }
+  .play { display: grid; grid-template-columns: 1fr 258px; gap: 20px; }
   .frame { position: relative; border: 1.5px solid var(--rule); border-radius: 16px; padding: 8px; background: var(--sheet); }
   .pctl { display: block; }
-  .under { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; color: var(--muted); padding: 10px 6px 2px; }
-  .side { display: flex; flex-direction: column; gap: 12px; }
-  .box { display: block; background: var(--paper); border-radius: 14px; padding: 12px 14px; }
+  .under { display: flex; justify-content: space-between; gap: 12px; font-size: 13.5px; color: var(--muted); padding: 10px 6px 2px; min-height: 34px; align-items: center; }
+  .under .ro { color: var(--ink); font-weight: 600; font-size: 13px; }
+  .side { display: flex; flex-direction: column; gap: 10px; }
+  .box { display: block; background: var(--paper); border-radius: 14px; padding: 11px 13px; }
   .scores { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
   .scores .num { font: 600 30px/1 var(--mono); }
   .scores small { font: 500 12px var(--mono); color: var(--muted); }
+  .diag { grid-column: 1 / -1; margin-top: 6px; padding: 5px 8px; border-radius: 8px; font-size: 12.5px; font-weight: 700; line-height: 1.3; }
+  .diag.over { background: rgba(200, 51, 78, .14); color: var(--bad); }
+  .diag.under { background: rgba(86, 103, 115, .16); color: var(--muted); }
+  .diag.good { background: rgba(15, 122, 78, .14); color: var(--ok); }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-  .hint { font-size: 13.5px; line-height: 1.4; margin-top: 8px; min-height: 38px; color: var(--muted); }
-  .legend { font-size: 13px; color: var(--muted); line-height: 1.4; }
+  .chip[aria-pressed="true"] { background: var(--ink); color: var(--sheet); border-color: var(--ink); }
+  .hint { font-size: 13.5px; line-height: 1.4; margin-top: 8px; min-height: 36px; color: var(--muted); }
+  .legend { font-size: 12.5px; color: var(--muted); line-height: 1.4; }
+  .swatch.sv { background: none; border: 2px solid var(--ink); margin-inline-start: 2px; }
+  .cm-sum { font-size: 13px; font-weight: 700; margin-bottom: 6px; }
+  .cm-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; font-size: 12px; color: var(--muted); }
+  .cm-grid :global(span) { background: var(--sheet); border: 1px solid var(--rule); border-radius: 7px; padding: 3px 6px; display: flex; justify-content: space-between; }
+  .cm-grid :global(b) { color: var(--ink); }
+
+  .treeviz { grid-column: 1 / -1; border: 1.5px solid var(--rule); border-radius: 16px; background: var(--sheet); padding: 12px 14px; }
+  .tv-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; font-size: 14px; margin-bottom: 8px; }
+  .tv-head span { font-size: 13px; }
+  .tv-svg :global(svg) { width: 100%; height: auto; display: block; direction: ltr; }
+
+  .missions { grid-column: 1 / -1; background: var(--paper); border-radius: 14px; padding: 12px 16px; }
+  .missions ul { list-style: none; display: grid; gap: 8px; margin-top: 6px; }
+  .missions li { display: flex; align-items: flex-start; gap: 10px; font-size: 14.5px; line-height: 1.4; color: var(--ink); }
+  .missions .mcheck { width: 18px; height: 18px; border: 1.8px solid var(--muted); border-radius: 5px; flex: none; margin-top: 2px; display: grid; place-items: center; font: 700 12px var(--mono); transition: background-color .2s, border-color .2s; }
+  .missions li.done .mcheck { background: var(--ok); border-color: var(--ok); color: #fff; }
+  .missions li.done .mcheck::after { content: '✓'; }
+  .missions li.done b { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 1.5px; }
+  .missions .mbody { display: grid; gap: 2px; }
+  .missions .mdone { color: var(--ok); font-size: 13.5px; font-weight: 700; }
+
   @media (max-width: 860px) {
     .play { grid-template-columns: 1fr; }
     .play canvas { height: 340px !important; }
@@ -123,13 +210,59 @@ const uid = `pg${Math.random().toString(36).slice(2, 8)}`;
 
 <script>
   import { Board } from '../engine/board';
-  import { Store, UndoStack, fitModel, score, pct, isPreset, type ModelName, type Params, type PresetName, type Label, type Point } from '../engine';
+  import { Store, UndoStack, fitModel, score, confusion, pct, isPreset, type ModelName, type Params, type PresetName, type Label, type Point, type TreeNode } from '../engine';
   import { mountPlayDock } from '../ui/playdock';
 
   interface Config {
     model?: ModelName; params: Params; preset: PresetName; seed: number; variant: 'play' | 'figure';
     paramName?: string; hints: { low?: { max: number; text: string }; high?: { min: number; text: string } };
     cell?: number; dot?: number; tint?: number; log?: boolean; target?: number;
+    labels: Record<string, string>;
+  }
+
+  function renderTreeSvg(root: TreeNode, host: HTMLElement, hover: { x: number; y: number } | null) {
+    const MAX_D = 4;
+    type Placed = { nd: TreeNode; x: number; y: number; depth: number; id: number; parent?: number; side?: 'l' | 'r'; onPath: boolean };
+    const nodes: Placed[] = [];
+    let nextId = 0;
+    const walkPlace = (nd: TreeNode, depth: number, x0: number, x1: number, onPath: boolean, parent?: number, side?: 'l' | 'r') => {
+      const id = nextId++;
+      const x = (x0 + x1) / 2, y = 26 + depth * 56;
+      nodes.push({ nd, x, y, depth, id, parent, side, onPath });
+      if ('f' in nd && depth < MAX_D - 1) {
+        const goLeft = hover ? (nd.f === 'x' ? hover.x : hover.y) <= nd.t : null;
+        walkPlace(nd.l, depth + 1, x0, x, onPath && goLeft === true, id, 'l');
+        walkPlace(nd.r, depth + 1, x, x1, onPath && goLeft === false, id, 'r');
+      }
+    };
+    const W = 720;
+    walkPlace(root, 0, 20, W - 20, !!hover);
+    const maxDepth = Math.max(...nodes.map(n => n.depth));
+    const H = 56 + maxDepth * 56;
+    const byId = new Map(nodes.map(n => [n.id, n]));
+    const edges = nodes.filter(n => n.parent != null).map(n => {
+      const p = byId.get(n.parent!)!;
+      const col = n.onPath ? 'var(--hl)' : 'var(--rule)';
+      const lw = n.onPath ? 3 : 1.5;
+      const mx = (p.x + n.x) / 2, my = (p.y + n.y) / 2;
+      return `<line x1="${p.x}" y1="${p.y + 12}" x2="${n.x}" y2="${n.y - 12}" stroke="${col}" stroke-width="${lw}"/>` +
+        `<text x="${mx}" y="${my - 2}" text-anchor="middle" font-size="10" fill="var(--muted)" font-family="var(--mono)">${n.side === 'l' ? '≤' : '>'}</text>`;
+    }).join('');
+    const boxes = nodes.map(n => {
+      const stroke = n.onPath ? 'var(--ink)' : 'var(--rule)';
+      const sw = n.onPath ? 2.4 : 1.4;
+      if ('f' in n.nd) {
+        const val = n.nd.f === 'y' ? (1 - n.nd.t).toFixed(2) : n.nd.t.toFixed(2);
+        const text = `${n.nd.f} ${n.nd.f === 'y' ? '≥' : '≤'} ${val}`;
+        return `<g><rect x="${n.x - 42}" y="${n.y - 12}" width="84" height="24" rx="7" fill="${n.onPath ? 'var(--hl)' : 'var(--paper)'}" stroke="${stroke}" stroke-width="${sw}"/>` +
+          `<text x="${n.x}" y="${n.y + 4}" text-anchor="middle" font-size="10.5" font-weight="600" fill="${n.onPath ? '#15202b' : 'var(--ink)'}" font-family="var(--mono)">${text}</text></g>`;
+      }
+      const isB = n.nd.p > 0.5;
+      const pctTxt = `${Math.round((isB ? n.nd.p : 1 - n.nd.p) * 100)}%`;
+      return `<g><rect x="${n.x - 24}" y="${n.y - 11}" width="48" height="22" rx="11" fill="${isB ? 'var(--b)' : 'var(--a)'}" opacity="${hover && !n.onPath ? 0.35 : 0.92}" stroke="${stroke}" stroke-width="${n.onPath ? 2.6 : 0}"/>` +
+        `<text x="${n.x}" y="${n.y + 4}" text-anchor="middle" font-size="10" font-weight="700" fill="#fff" font-family="var(--mono)">${pctTxt}</text></g>`;
+    }).join('');
+    host.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Decision tree">${edges}${boxes}</svg>`;
   }
 
   for (const root of document.querySelectorAll<HTMLElement>('[data-board]')) {
@@ -137,7 +270,6 @@ const uid = `pg${Math.random().toString(36).slice(2, 8)}`;
     const style = { cell: cfg.cell, dot: cfg.dot, tint: cfg.tint };
 
     if (cfg.variant === 'figure' || !cfg.model) {
-      // fixed data, every point trains: a fingerprint of the model's line
       const store = new Store();
       const board = new Board(root as HTMLCanvasElement, store, { static: true, ...style });
       store.preset(cfg.preset, cfg.seed);
@@ -154,33 +286,111 @@ const uid = `pg${Math.random().toString(36).slice(2, 8)}`;
     const storeKey = `mlv-beat-${model}`;
     const won = $('[data-role="won"]'), win = $('[data-role="win"]');
     if (cfg.target != null) {
-      try { if (localStorage.getItem(storeKey)) won!.hidden = false; } catch { /* storage blocked: the goal still works */ }
+      try { if (localStorage.getItem(storeKey)) won!.hidden = false; } catch { /* storage blocked */ }
     }
 
+    const missionEls = $$('[data-mission]');
+    const checkMission = (event: string) => {
+      for (const li of missionEls) {
+        if (li.classList.contains('done')) continue;
+        const rule = li.dataset.check ?? '';
+        let hit = false;
+        if (rule === event) hit = true;
+        else if (event === 'param' && cfg.paramName && rule.startsWith('param')) {
+          const v = params[cfg.paramName];
+          const m = rule.match(/^param(<=|>=|<|>|==)(-?[\d.]+)$/);
+          if (m) {
+            const target = Number(m[2]);
+            hit = m[1] === '<=' ? v <= target : m[1] === '>=' ? v >= target : m[1] === '<' ? v < target : m[1] === '>' ? v > target : v === target;
+          }
+        }
+        if (hit) {
+          li.classList.add('done');
+          const d = li.querySelector<HTMLElement>('.mdone');
+          if (d) d.hidden = false;
+        }
+      }
+    };
+
+    const readoutEl = $('[data-role="readout"]');
+    const hintbarEl = $('[data-role="hintbar"]');
+    const treeSvgEl = $('[data-role="treesvg"]');
     const store = new Store({ testFrac: 0.25 });
     const undo = new UndoStack<Point>();
-    const board = new Board($<HTMLCanvasElement>('canvas')!, store, {
-      ...style,
-      onAdd: cfg.target != null ? undefined : (p, e) => { undo.push(store.add(p.x, p.y, (e.shiftKey ? 1 - cls : cls) as Label)); syncUndo(); },
-    });
-    /** Undo is live while a point the viewer added is still in the data. */
+    let lastModel: ReturnType<typeof fitModel> | null = null;
+    let lastHover: { x: number; y: number } | null = null;
+
     const syncUndo = () => {
       const can = undo.prune(p => store.points.includes(p)) > 0;
       $$('[data-role="undo"]').forEach(b => ((b as HTMLButtonElement).disabled = !can));
     };
+
+    const board = new Board($<HTMLCanvasElement>('canvas')!, store, {
+      ...style,
+      showOvals: model === 'nb',
+      onAdd: cfg.target != null ? undefined : (p, e) => {
+        undo.push(store.add(p.x, p.y, (e.shiftKey ? 1 - cls : cls) as Label));
+        syncUndo();
+        checkMission('add');
+      },
+      onDragStart: cfg.target != null ? undefined : () => checkMission('drag'),
+      onMove: cfg.target != null ? undefined : (i, p) => store.move(i, p.x, p.y),
+      onRemove: cfg.target != null ? undefined : i => { store.removeAt(i); syncUndo(); },
+      onHover: g => {
+        lastHover = g;
+        if (treeSvgEl && lastModel?.treeRoot) renderTreeSvg(lastModel.treeRoot(), treeSvgEl, g);
+      },
+      onReadout: info => {
+        if (!readoutEl || !hintbarEl) return;
+        if (!info) { readoutEl.hidden = true; hintbarEl.hidden = false; return; }
+        const isB = info.prob > 0.5;
+        const clsName = isB ? cfg.labels.cls_b : cfg.labels.cls_a;
+        readoutEl.textContent = info.votes
+          ? cfg.labels.ro_votes.replace('{b}', String(isB ? info.votes.b : info.votes.a)).replace('{k}', String(info.votes.a + info.votes.b)).replace('{cls}', clsName)
+          : `P(${cfg.labels.cls_b}) = ${Math.round(info.prob * 100)}% → ${clsName}`;
+        readoutEl.hidden = false; hintbarEl.hidden = true;
+      },
+    });
+
     const refit = () => {
-      const m = fitModel(model, params, store.train());
+      const trPts = store.train(), tePts = store.test();
+      const m = fitModel(model, params, trPts);
+      lastModel = m;
       board.setModel(m);
-      const te = score(m, store.test());
-      $$('[data-role="train"]').forEach(el => (el.textContent = pct(score(m, store.train()))));
+      const tr = score(m, trPts), te = score(m, tePts);
+      $$('[data-role="train"]').forEach(el => (el.textContent = pct(tr)));
       $$('[data-role="test"]').forEach(el => (el.textContent = pct(te)));
       syncUndo();
+      if (treeSvgEl && m.treeRoot) renderTreeSvg(m.treeRoot(), treeSvgEl, lastHover);
+
+      const diag = $('[data-role="diag"]');
+      if (diag) {
+        if (tr != null && te != null && tePts.length >= 4) {
+          if (tr - te > 0.12) { diag.textContent = cfg.labels.diag_over; diag.className = 'diag over'; diag.hidden = false; }
+          else if (tr < 0.72 && te < 0.72) { diag.textContent = cfg.labels.diag_under; diag.className = 'diag under'; diag.hidden = false; }
+          else if (te >= 0.88 && Math.abs(tr - te) <= 0.1) { diag.textContent = cfg.labels.diag_good; diag.className = 'diag good'; diag.hidden = false; }
+          else { diag.hidden = true; }
+        } else { diag.hidden = true; }
+      }
+
+      const cmBox = $('[data-role="cm"]');
+      if (cmBox) {
+        if (tePts.length > 0) {
+          const cm = confusion(m, tePts);
+          $('[data-role="cmsum"]')!.textContent = `✓ ${cfg.labels.cm_correct}: ${cm.tp + cm.tn}/${tePts.length} · ✗ ${cfg.labels.cm_missed}: ${cm.fp + cm.fn}`;
+          $('[data-role="cmgrid"]')!.innerHTML =
+            `<span>${cfg.labels.cm_tn}<b>${cm.tn}</b></span><span>${cfg.labels.cm_fp}<b>${cm.fp}</b></span>` +
+            `<span>${cfg.labels.cm_fn}<b>${cm.fn}</b></span><span>${cfg.labels.cm_tp}<b>${cm.tp}</b></span>`;
+          cmBox.hidden = false;
+        } else { cmBox.hidden = true; }
+      }
+
       if (cfg.target != null && te != null) {
         const reached = Math.round(te * 100) >= cfg.target;
         win!.hidden = !reached;
         if (reached) {
           won!.hidden = true;
-          try { localStorage.setItem(storeKey, '1'); } catch { /* storage blocked: success just isn't remembered */ }
+          try { localStorage.setItem(storeKey, '1'); } catch { /* storage blocked */ }
         }
       }
     };
@@ -195,9 +405,14 @@ const uid = `pg${Math.random().toString(36).slice(2, 8)}`;
       };
       slider.addEventListener('input', () => {
         params[name] = Number(slider.value);
-        $('[data-role="pval"]')!.textContent = cfg.log ? String(Number((10 ** params[name]).toPrecision(2))) : slider.value;
+        const display = cfg.log ? String(Number((10 ** params[name]).toPrecision(2))) : slider.value;
+        $('[data-role="pval"]')!.textContent = display;
         showHint();
         refit();
+        checkMission('param');
+        if (cfg.target == null) {
+          document.dispatchEvent(new CustomEvent('mlv:paramchange', { detail: { model, paramName: name, value: params[name], display } }));
+        }
       });
       showHint();
     }
@@ -223,12 +438,30 @@ const uid = `pg${Math.random().toString(36).slice(2, 8)}`;
       if (!isPreset(name)) return;
       store.preset(name);
       $$('[data-preset]').forEach(x => x.classList.toggle('on', x === b));
+      checkMission(`preset:${name}`);
+    }));
+    $$('[data-role="reset"]').forEach(b => b.addEventListener('click', () => {
+      store.reset();
+      $$('[data-preset]').forEach(x => x.classList.toggle('on', x.dataset.preset === store.presetName));
     }));
     $$('[data-role="resplit"]').forEach(b => b.addEventListener('click', () => store.resplit()));
     $$('[data-role="clear"]').forEach(b => b.addEventListener('click', () => {
       store.clear();
       $$('[data-preset]').forEach(x => x.classList.remove('on'));
     }));
+    const mistakesBtn = $('[data-role="mistakes"]');
+    mistakesBtn?.addEventListener('click', () => {
+      const on = mistakesBtn.getAttribute('aria-pressed') !== 'true';
+      mistakesBtn.setAttribute('aria-pressed', String(on));
+      board.setShowMistakes(on);
+      checkMission('mistakes');
+    });
+    const ovalsBtn = $('[data-role="ovals"]');
+    ovalsBtn?.addEventListener('click', () => {
+      const on = ovalsBtn.getAttribute('aria-pressed') !== 'true';
+      ovalsBtn.setAttribute('aria-pressed', String(on));
+      board.setShowOvals(on);
+    });
 
     store.preset(cfg.preset, cfg.seed);
   }
