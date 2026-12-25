@@ -1,5 +1,6 @@
 // Single-item Check tab stepper with progress bar, clickable step dots, shuffled quiz options,
-// canvas resize refresh for Predict/Beat slides, and automatic completion indicators.
+// canvas resize refresh for Predict/Beat slides, unified Play/Prev & Next/Code nav, and hash state.
+import { readNavHash, scrollToTop, writeNavHash } from './lessonNav';
 
 function shuffleButtons(qz: HTMLElement): void {
   const btns = [...qz.querySelectorAll<HTMLButtonElement>(':scope > .ans')];
@@ -28,7 +29,13 @@ export function initCheckSteppers(): void {
     const countEl = stepper.querySelector<HTMLElement>('[data-chk-count]');
     const prevBtn = stepper.querySelector<HTMLButtonElement>('[data-chk-prev]');
     const nextBtn = stepper.querySelector<HTMLButtonElement>('[data-chk-next]');
+    const prevLabelEl = prevBtn?.querySelector<HTMLElement>('[data-chk-prev-label]');
+    const nextLabelEl = nextBtn?.querySelector<HTMLElement>('[data-chk-next-label]');
     const goTemplate = stepper.dataset.goLabel ?? 'Go to {n}';
+    const prevLabel = stepper.dataset.prevLabel ?? 'Previous';
+    const nextLabel = stepper.dataset.nextLabel ?? 'Next';
+    const playLabel = stepper.dataset.playLabel ?? 'Play';
+    const codeLabel = stepper.dataset.codeLabel ?? 'Code';
 
     // Randomize answer order inside every quiz block (data-ans keeps the original index).
     stepper.querySelectorAll<HTMLElement>('.qz').forEach(shuffleButtons);
@@ -46,8 +53,9 @@ export function initCheckSteppers(): void {
 
     let cur = 0;
 
-    const show = (index: number) => {
+    const show = (index: number, userTriggered = false) => {
       cur = Math.max(0, Math.min(slides.length - 1, index));
+      stepper.dataset.chkCur = String(cur);
       slides.forEach((s, i) => { s.hidden = i !== cur; });
       dots.forEach((d, i) => {
         d.classList.toggle('on', i === cur);
@@ -56,8 +64,24 @@ export function initCheckSteppers(): void {
       });
       if (countEl) countEl.textContent = `${cur + 1} / ${slides.length}`;
       if (fillEl) fillEl.style.width = `${Math.round(((cur + 1) / slides.length) * 100)}%`;
-      if (prevBtn) prevBtn.disabled = cur === 0;
-      if (nextBtn) nextBtn.disabled = cur === slides.length - 1;
+
+      if (prevBtn) {
+        const atStart = cur === 0;
+        prevBtn.disabled = false;
+        prevBtn.dataset.chkAction = atStart ? 'play' : 'prev';
+        if (prevLabelEl) prevLabelEl.textContent = atStart ? playLabel : prevLabel;
+      }
+      if (nextBtn) {
+        const atEnd = cur === slides.length - 1;
+        nextBtn.disabled = false;
+        nextBtn.dataset.chkAction = atEnd ? 'code' : 'next';
+        if (nextLabelEl) nextLabelEl.textContent = atEnd ? codeLabel : nextLabel;
+      }
+
+      if (userTriggered) {
+        writeNavHash(2, cur);
+        scrollToTop();
+      }
 
       if (slides[cur].querySelector('canvas')) {
         requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
@@ -72,9 +96,21 @@ export function initCheckSteppers(): void {
       else d.classList.remove('ok');
     };
 
-    dots.forEach((d, i) => d.addEventListener('click', () => show(i)));
-    prevBtn?.addEventListener('click', () => show(cur - 1));
-    nextBtn?.addEventListener('click', () => show(cur + 1));
+    dots.forEach((d, i) => d.addEventListener('click', () => show(i, true)));
+    prevBtn?.addEventListener('click', () => {
+      if (cur === 0) {
+        window.dispatchEvent(new CustomEvent('mlv:gotostep', { detail: { step: 1 } }));
+      } else {
+        show(cur - 1, true);
+      }
+    });
+    nextBtn?.addEventListener('click', () => {
+      if (cur === slides.length - 1) {
+        window.dispatchEvent(new CustomEvent('mlv:gotostep', { detail: { step: 3 } }));
+      } else {
+        show(cur + 1, true);
+      }
+    });
 
     // Track completion per slide
     slides.forEach((slide, idx) => {
@@ -105,6 +141,7 @@ export function initCheckSteppers(): void {
       }
     });
 
-    show(0);
+    const initialQ = readNavHash().q ?? 0;
+    show(initialQ, false);
   });
 }

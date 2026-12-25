@@ -75,7 +75,7 @@ const play = d.play;
 
   <section class="sheet card" role="tabpanel">
     <h2 class="display">{t.quiz_h}</h2>
-    <CheckStepper lang={lang}>
+    <CheckStepper lang={lang} playLabel={t.s2} codeLabel={t.s4}>
       {d.quiz.map(q => (
         <div class="chk-slide" data-chk-slide>
           <div class="qz read" data-correct={q.correct}>
@@ -115,8 +115,6 @@ const play = d.play;
         </div>
       )}
     </CheckStepper>
-
-    <div class="navrow"><button class="btn ghost" data-goto="1"><span class="arr">←</span> <span>{t.s2}</span></button><button class="btn" data-goto="3"><span>{t.s4}</span> <span class="arr">→</span></button></div>
   </section>
 
   <section class="sheet card" role="tabpanel">
@@ -190,22 +188,13 @@ const play = d.play;
 </style>
 
 <script>
-  import { setLessonHeroStep } from '../learn/hero';
+  import { initLessonTabs } from '../lessonNav';
   import { RegStore, fitReg, type RegModelName, type RegPresetName } from '../engine';
   import { RegBoard } from '../engine/regboard';
 
   const $$ = (s: string) => [...document.querySelectorAll<HTMLElement>(s)];
-  const tabs = $$('.tab'), cards = $$('.card');
   const lit = (el: HTMLElement) => { el.classList.remove('lit'); requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('lit'))); };
-
-  function go(i: number) {
-    setLessonHeroStep(i);
-    tabs.forEach((t, j) => { t.classList.toggle('on', j === i); t.setAttribute('aria-selected', String(j === i)); if (j < i) t.classList.add('done'); });
-    cards.forEach((c, j) => c.classList.toggle('on', j === i));
-    lit(cards[i]);
-  }
-  tabs.forEach(t => t.addEventListener('click', () => go(Number(t.dataset.step))));
-  $$('[data-goto]').forEach(b => b.addEventListener('click', () => go(Number(b.dataset.goto))));
+  initLessonTabs();
 
   // multiple choice: per-option `why` feedback when available
   $$('.qz').forEach(qz => {
@@ -256,6 +245,4 @@ const play = d.play;
       });
     });
   });
-
-  go(0);
 </script>

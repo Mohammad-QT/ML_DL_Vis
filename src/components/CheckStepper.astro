@@ -2,11 +2,23 @@
 // Single-item stepper for the Check tab with progress bar, step dots, and Prev/Next controls.
 import { common, type Lang } from '../i18n/ui';
 
-interface Props { lang: Lang }
-const { lang } = Astro.props;
+interface Props {
+  lang: Lang;
+  playLabel: string;
+  codeLabel: string;
+}
+const { lang, playLabel, codeLabel } = Astro.props;
 const c = common[lang];
 ---
-<div class="chk-stepper" data-check-stepper data-go-label={c.chk_go}>
+<div
+  class="chk-stepper"
+  data-check-stepper
+  data-go-label={c.chk_go}
+  data-prev-label={c.chk_prev}
+  data-next-label={c.chk_next}
+  data-play-label={playLabel}
+  data-code-label={codeLabel}
+>
   <div class="chk-head">
     <div class="chk-top">
       <span class="label" aria-label={c.chk_progress}>{c.chk_progress}</span>
@@ -22,12 +34,12 @@ const c = common[lang];
     <slot />
   </div>
 
-  <div class="chk-nav">
-    <button type="button" class="chip act" data-chk-prev disabled>
-      <span class="arr" aria-hidden="true">←</span> <span>{c.chk_prev}</span>
+  <div class="navrow chk-nav">
+    <button type="button" class="btn ghost" data-chk-prev data-chk-action="play">
+      <span class="arr" aria-hidden="true">←</span> <span data-chk-prev-label>{playLabel}</span>
     </button>
-    <button type="button" class="chip act" data-chk-next>
-      <span>{c.chk_next}</span> <span class="arr" aria-hidden="true">→</span>
+    <button type="button" class="btn" data-chk-next data-chk-action="next">
+      <span data-chk-next-label>{c.chk_next}</span> <span class="arr" aria-hidden="true">→</span>
     </button>
   </div>
 </div>
@@ -61,6 +73,5 @@ const c = common[lang];
   @keyframes rise { from { opacity: 0; transform: translateY(4px); } }
   .chk-stage :global(.qz) { border-top: 0; padding-top: 0; margin-top: 0; }
   .chk-stage :global(.chk-slide > h3.display) { margin-top: 0; }
-  .chk-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-  .chk-nav button::before { display: none; }
+  .chk-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; }
 </style>
