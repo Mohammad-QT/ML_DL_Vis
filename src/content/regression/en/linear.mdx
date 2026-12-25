@@ -4,7 +4,9 @@ model: linear
 short: Simple linear
 title: Simple Linear Regression
 lede: Draw the one straight line that sits closest to all the points, then use it to predict a number.
-figure: { preset: line, seed: 4 }
+figure:
+  preset: line
+  seed: 4
 steps:
   - Try a line through the points. Measure each point's miss, the vertical gap between the point and the line.
   - Square each miss so that gaps above and below cannot cancel, then add them up.
@@ -12,22 +14,51 @@ steps:
   - Predict a new point by reading the line at its x.
 caution:
   h: A high R² does not mean the line is right
-  p: 'R² says how much of the ups and downs the line explains: 1 is perfect, 0 is no better than guessing the average. A line can score well and still be the wrong shape. Look at the curve and the <mark>residuals</mark> too, and always read the <mark>test</mark> R².'
+  p: "R² says how much of the ups and downs the line explains: 1 is perfect, 0 is no better than guessing the average. A line can score well and still be the wrong shape. Look at the curve and the <mark>residuals</mark> too, and always read the <mark>test</mark> R²."
 play:
-  short: "Add a point far from the others and watch it pull the line."
-  p: 'Pick a shape and watch the line. On “Straight line” it fits well. On “Curve” or “Steps” it cannot bend, so R² drops. Switch on residuals to see each miss. Add an outlier far from the rest and see how hard it pulls.'
-  p_touch: 'Pick a shape and watch the line. On “Straight line” it fits well. On “Curve” or “Steps” it cannot bend, so R² drops. Tap to add a point far from the rest and see how hard it pulls.'
+  short: Add a point far from the others and watch it pull the line.
+  p: Pick a shape and watch the line. On “Straight line” it fits well. On “Curve” or “Steps” it cannot bend, so R² drops. Switch on residuals to see each miss. Add an outlier far from the rest and see how hard it pulls.
+  p_touch: Pick a shape and watch the line. On “Straight line” it fits well. On “Curve” or “Steps” it cannot bend, so R² drops. Tap to add a point far from the rest and see how hard it pulls.
   preset: line
   seed: 4
+  missions:
+    - id: resid
+      text: Turn on Show residuals.
+      done: Those vertical lines are the exact misses least squares tries to shrink.
+      check: residuals
+    - id: outliers
+      text: Load the Outliers preset.
+      done: A single far-off point pulls a straight line hard because misses are squared.
+      check: preset:outliers
+    - id: drag
+      text: Drag any point straight up or down.
+      done: Watch the line tilt live and the test R² change immediately.
+      check: drag
 quiz:
-  - q: 'The line fits your training points with R² of 0.95 but the test R² is 0.30. What is the most likely cause?'
+  - q: The line fits your training points with R² of 0.95 but the test R² is 0.30. What is the most likely cause?
     a:
       - The line is overfitting, or the test points come from a different pattern
       - R² cannot go below 0.95 once it is that high
       - Test points are always scored lower
     correct: 0
-    right: 'Right. A big gap between train and test R² means the model learned something the new points do not share. With only a slope and an intercept, check for outliers or a changed pattern.'
-    wrong: 'Not quite. Train and test R² should be close. When they are not, the model is not carrying over to new points.'
+    right: Right. A big gap between train and test R² means the model learned something the new points do not share. With only a slope and an intercept, check for outliers or a changed pattern.
+    wrong: Not quite. Train and test R² should be close. When they are not, the model is not carrying over to new points.
+    why:
+      - Right. A big gap means the training fit does not carry over to unseen points.
+      - Test R² is scored on new points and can even be negative if the line misses badly.
+      - On a clean straight-line dataset, test R² should be very close to train R².
+  - q: Why does least squares square each residual instead of just adding them?
+    a:
+      - So positive and negative misses do not cancel out, and big misses count more
+      - Because R² requires negative numbers
+      - To make the line flatter
+    correct: 0
+    right: Right. Squaring stops +5 and −5 from cancelling to 0, and penalises huge outliers strongly.
+    wrong: Not quite. Without squaring, a line far above half the points and far below the other half would sum to zero.
+    why:
+      - Right. Squaring stops opposite misses from cancelling out and penalises big errors heavily.
+      - R² compares squared error to the variance of y, not negative numbers.
+      - Squaring actually pulls the line toward big outliers rather than flattening it.
 code: |
   from sklearn.linear_model import LinearRegression
   regressor = LinearRegression()
@@ -35,6 +66,22 @@ code: |
   y_pred = regressor.predict(X_test)
   print(regressor.coef_, regressor.intercept_)
 compare: polynomial
+deeper:
+  example: If salary = 30k + 9k × years, someone with 5 years gets 30k + 45k = 75k. If they actually earn 80k, the residual is +5k.
+  maths: ŷ = b₀ + b₁x. Ordinary least squares picks b₀, b₁ to minimise Σ(yᵢ − ŷᵢ)². R² = 1 − Σ(y−ŷ)² / Σ(y−ȳ)².
+  when: "Always try it first on numeric targets: fast, interpretable, and hard to overfit when the trend is roughly straight."
+colab_try:
+  - Compare R² with and without an extreme outlier added to X_train.
+  - Plot y_test - y_pred to check whether the residuals look random or curved.
+predict:
+  preset: curve
+  seed: 6
+  options:
+    - linear
+    - polynomial
+    - tree
+  answer: 0
+  why: Simple linear regression can only draw one straight line — even when the points clearly curve.
 ---
 Simple linear regression finds the <mark>best straight line</mark> through your points. The line has just two numbers: a <b>slope</b> (how much y changes when x goes up by one) and an <b>intercept</b> (where the line starts). Once you have them, predicting is a lookup: put in x, read off y.
 

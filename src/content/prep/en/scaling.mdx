@@ -3,7 +3,10 @@ id: scaling
 short: Feature scaling
 title: Feature scaling
 lede: Age is in tens, salary is in tens of thousands. Without scaling, the big numbers win every distance contest.
-figure: { preset: circles, seed: 6, caption: Put every feature on the same scale }
+figure:
+  preset: circles
+  seed: 6
+  caption: Put every feature on the same scale
 steps_h: What StandardScaler does
 steps:
   - Find each column's mean and spread (standard deviation) on the training set.
@@ -12,35 +15,35 @@ steps:
   - Apply the same two numbers to the test set.
 quick:
   steps:
-    - "Find the mean and spread of each training column"
-    - "Subtract the mean so every column centres on zero"
-    - "Divide by the spread to equalise the axes"
-    - "Apply those same training numbers to the test set"
+    - Find the mean and spread of each training column
+    - Subtract the mean so every column centres on zero
+    - Divide by the spread to equalise the axes
+    - Apply those same training numbers to the test set
   caution: "Never fit the scaler on test data: reuse the training mean and spread."
   scene: scaling
   words:
-    age: "Age"
-    salary: "Salary"
-    train: "Train"
-    test: "Test"
+    age: Age
+    salary: Salary
+    train: Train
+    test: Test
 caution:
   h: Never fit the scaler on test data
-  p: 'Call <code>fit_transform</code> on the training set, then only <code>transform</code> on the test set. The test set must be scaled with the <mark>training set''s numbers</mark>.'
+  p: Call <code>fit_transform</code> on the training set, then only <code>transform</code> on the test set. The test set must be scaled with the <mark>training set's numbers</mark>.
 play:
-  short: "Click a point and compare its nearest neighbour before and after scaling."
-  short_touch: "Tap a point and compare its nearest neighbour before and after scaling."
-  p: 'Click any point. The green line joins it to its nearest neighbour. Compare the two panels: scaling can change who the nearest neighbour is.'
+  short: Click a point and compare its nearest neighbour before and after scaling.
+  short_touch: Tap a point and compare its nearest neighbour before and after scaling.
+  p: "Click any point. The green line joins it to its nearest neighbour. Compare the two panels: scaling can change who the nearest neighbour is."
 ui:
   age: age
   salary: salary
   raw: Raw
   scaled: Standardised
   scaled_cap: both axes in standard units
-  you: 'Selected: age {age}, salary {salary}'
-  raw_line: 'Raw: nearest is age {age}, salary {salary} (age gap {da}, salary gap {ds}).'
-  scaled_line: 'Scaled: nearest is age {age}, salary {salary} (age gap {da}, salary gap {ds}).'
+  you: "Selected: age {age}, salary {salary}"
+  raw_line: "Raw: nearest is age {age}, salary {salary} (age gap {da}, salary gap {ds})."
+  scaled_line: "Scaled: nearest is age {age}, salary {salary} (age gap {da}, salary gap {ds})."
   same: Same neighbour this time. Pick other points to find one where scaling changes the answer.
-  differs: 'Different neighbours. In raw units only the salary gap matters. After scaling, age counts too. This is why K-NN and SVM need scaling.'
+  differs: Different neighbours. In raw units only the salary gap matters. After scaling, age counts too. This is why K-NN and SVM need scaling.
 quiz:
   - q: Which of these does NOT need feature scaling?
     a:
@@ -48,22 +51,29 @@ quiz:
       - Random forest
       - Kernel SVM
     correct: 1
-    right: 'Right. A tree only asks "is this above a number?", so the scale of a column does not matter.'
-    wrong: 'Not this one. K-NN and SVM work with distances, so they do need scaling.'
+    right: Right. A tree only asks "is this above a number?", so the scale of a column does not matter.
+    wrong: Not this one. K-NN and SVM work with distances, so they do need scaling.
   - q: Why does salary dominate a raw K-NN distance?
     a:
       - Its numbers are far larger than age, so its gaps are too
       - Salary matters most in every problem
       - Distance ignores age
     correct: 0
-    right: 'Right. A gap of 1,000 in salary swamps a gap of 10 in age, even if age matters just as much.'
-    wrong: 'Not quite. Click a point in Play and compare the age gap with the salary gap in raw units.'
+    right: Right. A gap of 1,000 in salary swamps a gap of 10 in age, even if age matters just as much.
+    wrong: Not quite. Click a point in Play and compare the age gap with the salary gap in raw units.
 code: |
   from sklearn.preprocessing import StandardScaler
 
   sc = StandardScaler()
   X_train = sc.fit_transform(X_train)   # learn mean and spread from training rows
   X_test = sc.transform(X_test)         # reuse the same numbers on the test rows
+deeper:
+  example: "Age 30 vs 40 (gap 10) and Salary 40,000 vs 41,000 (gap 1,000): raw distance ≈ 1,000. After StandardScaler (std age=10, std salary=15,000): scaled gaps are 1.0 and 0.07."
+  maths: z = (x − μ_train) / σ_train. Every training column ends with mean 0 and standard deviation 1; test uses the exact same μ_train and σ_train.
+  when: Required for K-NN, SVM, SVR, Logistic Regression, PCA, K-Means, and Neural Networks. Not needed for Decision Trees or Random Forests.
+colab_try:
+  - Print X_train.mean(axis=0) and X_train.std(axis=0) after scaling to verify 0 and 1.
+  - Compare K-NN accuracy before and after scaling.
 ---
 K-NN and SVM measure **distance** between points. If one feature has much bigger numbers, it dominates the distance and the other feature hardly counts. A salary gap of 10,000 swamps an age gap of 30 years.
 

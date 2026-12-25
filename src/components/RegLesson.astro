@@ -10,6 +10,8 @@ import LearnStep from './LearnStep.astro';
 import PlayIntro from './PlayIntro.astro';
 import LessonHero from './LessonHero.astro';
 import CodeOptions from './CodeOptions.astro';
+import CodeTab from './CodeTab.astro';
+import PartRecap from './PartRecap.astro';
 import NextLesson from './NextLesson.astro';
 import RegBoard from './RegBoard.astro';
 import MultiLinear from './MultiLinear.astro';
@@ -35,10 +37,9 @@ const prev = previousLesson(key)!;
 const extra = findLesson(key)?.extra;
 const ExtraDemo = d.id === 'gradient-descent' ? GradientDescentDemo : d.id === 'regularization' ? RegularizationDemo : null;
 const partId = '2' as const;
+const name = (id: string) => c[`m_${id}` as keyof typeof c];
 const shape = c[`rs_${d.model}` as keyof typeof c];
 const play = d.play;
-const hl = (code: string) => code.replace(/&/g, '&amp;').replace(/</g, '&lt;')
-  .replace(/\b(from|import)\b|\b\d+(?:\.\d+)?\b/g, (m, kw) => `<span class="${kw ? 'k' : 'n'}">${m}</span>`);
 ---
 <Base lang={lang} title={d.short} description={d.lede}>
   <nav class="crumbs" slot="crumbs"><a href={href(lang)}>{c.nav_course}</a> / <span>{t.r_crumb_part}</span></nav>
@@ -57,7 +58,7 @@ const hl = (code: string) => code.replace(/&/g, '&amp;').replace(/</g, '&lt;')
     <StepOf lang={lang} />
   </div>
 
-  <LearnStep lang={lang} stepsHeading={t.steps_h} steps={d.steps} caution={d.caution} quick={d.quick} rich
+  <LearnStep lang={lang} stepsHeading={t.steps_h} steps={d.steps} caution={d.caution} quick={d.quick} deeper={d.deeper} rich
     previous={{ href: href(lang, prev.path), label: fill(t.prev, { m: lessonName(lang, prev) }) }}>
     <slot />
   </LearnStep>
@@ -67,7 +68,7 @@ const hl = (code: string) => code.replace(/&/g, '&amp;').replace(/</g, '&lt;')
     <PlayIntro {lang} {play} />
     {ExtraDemo ? <ExtraDemo lang={lang} ui={d.ui} /> : multiple
       ? <MultiLinear ui={d.ui} />
-      : <RegBoard lang={lang} model={model} preset={play.preset as never} seed={play.seed}
+      : <RegBoard lang={lang} model={model} preset={play.preset as never} seed={play.seed} missions={play.missions}
           hints={{ low: play.hints.low && { max: play.hints.low.max, text: play.hints.low.text }, high: play.hints.high && { min: play.hints.high.min, text: play.hints.high.text } }} />}
     <div class="navrow"><button class="btn ghost" data-goto="0"><span class="arr">←</span> <span>{t.s1}</span></button><button class="btn" data-goto="2"><span>{t.s3}</span> <span class="arr">→</span></button></div>
   </section>
@@ -79,10 +80,29 @@ const hl = (code: string) => code.replace(/&/g, '&amp;').replace(/</g, '&lt;')
         <div class="qz" data-correct={q.correct}>
           <p class="q">{q.q}</p>
           {q.a.map((a, i) => <button class="ans" data-ans={i}><span>{a}</span><span class="tag"></span></button>)}
-          <p class="fb" aria-live="polite" data-fb data-right={q.right} data-wrong={q.wrong}></p>
+          <p class="fb" aria-live="polite" data-fb data-right={q.right} data-wrong={q.wrong} data-why={q.why ? JSON.stringify(q.why) : undefined}></p>
         </div>
       ))}
     </div>
+
+    {d.predict && (() => {
+      const pr = d.predict;
+      return <>
+        <h3 class="display">{t.predict_h}</h3>
+        <p class="muted read">{t.predict_p}</p>
+        <div class="predict" data-kind="reg" data-preset={pr.preset} data-seed={pr.seed} data-correct={pr.answer}>
+          <div class="pdata"><RegBoard lang={lang} variant="figure" preset={pr.preset as never} seed={pr.seed} height="220px" /></div>
+          <div class="opts">{pr.options.map((o, i) => (
+            <button class="opt" data-opt={i} aria-label={name(o)}>
+              <RegBoard lang={lang} model={o as RegModelName} variant="figure" preset={pr.preset as never} seed={pr.seed} height="150px" />
+              <span class="nm"><span class="tag"></span><b>{name(o)}</b></span>
+            </button>
+          ))}</div>
+          <p class="fb" aria-live="polite" data-pfb data-why={pr.why}></p>
+          <button class="chip retry-btn" type="button" data-retry hidden>{c.retry_predict}</button>
+        </div>
+      </>;
+    })()}
 
     {d.beat && <>
       <h3 class="display">{t.beat_h}</h3>
@@ -97,11 +117,12 @@ const hl = (code: string) => code.replace(/&/g, '&amp;').replace(/</g, '&lt;')
     <div class="read">
       <h2 class="display">{t.code_h}</h2>
       <p class="muted">{t.code_p}</p>
-<pre set:html={hl(d.code)} />
+      <CodeTab lang={lang} code={d.code} colabTry={d.colab_try} />
       <CodeOptions lang={lang} current={key}>
         {!extra && <a class="btn ghost" href={href(lang, `compare/?task=reg&a=${d.model}&b=${d.compare}`)}><span>{fill(t.compare_reg, { m: d.short })}</span> <span class="arr">→</span></a>}
       </CodeOptions>
     </div>
+    {d.id === 'forest' && <PartRecap lang={lang} kind="reg" />}
     <NextLesson lang={lang} current={key} />
     <div class="navrow"><button class="btn ghost" data-goto="2"><span class="arr">←</span> <span>{t.s3}</span></button></div>
   </section>
@@ -138,6 +159,19 @@ const hl = (code: string) => code.replace(/&/g, '&amp;').replace(/</g, '&lt;')
   .ans.right .tag { color: var(--ok); } .ans.wrong .tag { color: var(--bad); }
   .fb { margin-top: 8px; font-size: 16.5px; }
   .qz { margin-bottom: 18px; }
+  .predict { margin-top: 14px; }
+  .pdata { border: 1.5px solid var(--rule); border-radius: 16px; padding: 8px; background: var(--sheet); max-width: 420px; }
+  .opts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 14px; }
+  .opt { text-align: start; border: 1.5px solid var(--rule); background: var(--sheet); color: var(--ink); border-radius: 14px; padding: 8px; font: 700 15px var(--body); cursor: pointer; box-shadow: 0 3px 0 var(--lift); transition: transform .12s; }
+  .opt:hover { transform: translateY(-2px); }
+  .opt .nm { display: block; min-height: 22px; padding: 8px 4px 0; visibility: hidden; }
+  .opt .tag { font: 600 12px var(--mono); margin-inline-end: 6px; }
+  .predict.done .opt { cursor: default; transform: none; }
+  .predict.done .opt .nm { visibility: visible; }
+  .opt.right { border-color: var(--ok); box-shadow: 0 3px 0 var(--ok); }
+  .opt.wrong { border-color: var(--bad); box-shadow: 0 3px 0 var(--bad); }
+  .opt.right .tag { color: var(--ok); } .opt.wrong .tag { color: var(--bad); }
+  .retry-btn { margin-top: 10px; } .retry-btn[hidden] { display: none; }
 
 
   .navrow { display: flex; justify-content: space-between; margin-top: 28px; }
@@ -150,6 +184,8 @@ const hl = (code: string) => code.replace(/&/g, '&amp;').replace(/</g, '&lt;')
 
 <script>
   import { setLessonHeroStep } from '../learn/hero';
+  import { RegStore, fitReg, type RegModelName, type RegPresetName } from '../engine';
+  import { RegBoard } from '../engine/regboard';
 
   const $$ = (s: string) => [...document.querySelectorAll<HTMLElement>(s)];
   const tabs = $$('.tab'), cards = $$('.card');
@@ -164,17 +200,54 @@ const hl = (code: string) => code.replace(/&/g, '&amp;').replace(/</g, '&lt;')
   tabs.forEach(t => t.addEventListener('click', () => go(Number(t.dataset.step))));
   $$('[data-goto]').forEach(b => b.addEventListener('click', () => go(Number(b.dataset.goto))));
 
-  // multiple choice: each .qz block is one question
+  // multiple choice: per-option `why` feedback when available
   $$('.qz').forEach(qz => {
     const fb = qz.querySelector<HTMLElement>('[data-fb]')!;
+    let whyArr: string[] | null = null;
+    if (fb.dataset.why) { try { whyArr = JSON.parse(fb.dataset.why); } catch { whyArr = null; } }
     qz.querySelectorAll<HTMLElement>('.ans').forEach(b => b.addEventListener('click', () => {
-      const ok = Number(b.dataset.ans) === Number(qz.dataset.correct);
+      const idx = Number(b.dataset.ans);
+      const ok = idx === Number(qz.dataset.correct);
       qz.querySelectorAll<HTMLElement>('.ans').forEach(x => { x.classList.remove('right', 'wrong'); x.querySelector('.tag')!.textContent = ''; });
       b.classList.add(ok ? 'right' : 'wrong');
       b.querySelector('.tag')!.textContent = ok ? '✓' : '✗';
-      fb.innerHTML = (ok ? fb.dataset.right : fb.dataset.wrong) ?? '';
+      fb.innerHTML = (whyArr && whyArr[idx]) || (ok ? fb.dataset.right : fb.dataset.wrong) || '';
       lit(fb);
     }));
+  });
+
+  // predict the curve + retry with fresh dataset seed
+  $$('.predict').forEach(box => {
+    const fb = box.querySelector<HTMLElement>('[data-pfb]')!;
+    const retry = box.querySelector<HTMLElement>('[data-retry]');
+    const preset = (box.dataset.preset ?? 'curve') as RegPresetName;
+    let seed = Number(box.dataset.seed ?? 3);
+    box.querySelectorAll<HTMLElement>('.opt').forEach(b => b.addEventListener('click', () => {
+      if (box.classList.contains('done')) return;
+      box.classList.add('done');
+      box.querySelectorAll<HTMLElement>('.opt').forEach(o => {
+        const right = Number(o.dataset.opt) === Number(box.dataset.correct);
+        o.classList.add(right ? 'right' : 'wrong');
+        o.querySelector('.tag')!.textContent = right ? '✓' : '✗';
+      });
+      fb.textContent = fb.dataset.why ?? '';
+      lit(fb);
+      if (retry) retry.hidden = false;
+    }));
+    retry?.addEventListener('click', () => {
+      seed = (seed + 7) % 97 + 1;
+      box.classList.remove('done'); fb.textContent = ''; retry.hidden = true;
+      box.querySelectorAll<HTMLElement>('.opt').forEach(o => { o.classList.remove('right', 'wrong'); o.querySelector('.tag')!.textContent = ''; });
+      const canvases = [...box.querySelectorAll<HTMLCanvasElement>('canvas')];
+      if (!canvases.length) return;
+      const st = new RegStore(); st.preset(preset, seed); st.points.forEach(p => (p.test = false));
+      new RegBoard(canvases[0], st, { static: true }).setModel(null);
+      canvases.slice(1).forEach(cv => {
+        const cfg = JSON.parse(cv.dataset.config ?? '{}');
+        const bd = new RegBoard(cv, st, { static: true });
+        bd.setReg(fitReg(cfg.model as RegModelName, cfg.params ?? {}, st.points));
+      });
+    });
   });
 
   go(0);

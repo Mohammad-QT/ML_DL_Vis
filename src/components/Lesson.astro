@@ -9,6 +9,8 @@ import LearnStep from './LearnStep.astro';
 import PlayIntro from './PlayIntro.astro';
 import LessonHero from './LessonHero.astro';
 import CodeOptions from './CodeOptions.astro';
+import CodeTab from './CodeTab.astro';
+import PartRecap from './PartRecap.astro';
 import NextLesson from './NextLesson.astro';
 import Board from './Board.astro';
 import { href, common, lesson, type Lang } from '../i18n/ui';
@@ -31,8 +33,6 @@ const prev = previousLesson(key)!;
 const partId = '3' as const;
 const shape = c[`s_${d.model}` as keyof typeof c];
 const play = d.play;
-const hl = (code: string) => code.replace(/&/g, '&amp;').replace(/</g, '&lt;')
-  .replace(/\b(from|import)\b|\b\d+(?:\.\d+)?\b/g, (m, kw) => `<span class="${kw ? 'k' : 'n'}">${m}</span>`);
 ---
 <Base lang={lang} title={d.short} description={d.lede}>
   <nav class="crumbs" slot="crumbs"><a href={href(lang)}>{c.nav_course}</a> / <span>{t.crumb_part}</span></nav>
@@ -51,7 +51,7 @@ const hl = (code: string) => code.replace(/&/g, '&amp;').replace(/</g, '&lt;')
     <StepOf lang={lang} />
   </div>
 
-  <LearnStep lang={lang} stepsHeading={t.steps_h} steps={d.steps} caution={d.caution} quick={d.quick}
+  <LearnStep lang={lang} stepsHeading={t.steps_h} steps={d.steps} caution={d.caution} quick={d.quick} deeper={d.deeper}
     previous={{ href: href(lang, prev.path), label: fill(t.prev, { m: lessonName(lang, prev) }) }}>
     <slot />
   </LearnStep>
@@ -59,7 +59,7 @@ const hl = (code: string) => code.replace(/&/g, '&amp;').replace(/</g, '&lt;')
   <section class="sheet card" role="tabpanel">
     <h2 class="display">{t.play_h}</h2>
     <PlayIntro {lang} {play} />
-    <Board lang={lang} model={d.model as never} preset={play.preset} seed={play.seed} paramLabel={play.param_label}
+    <Board lang={lang} model={d.model as never} preset={play.preset} seed={play.seed} paramLabel={play.param_label} missions={play.missions}
       hints={{ low: play.hints.low && { max: play.hints.low.max, text: play.hints.low.text }, high: play.hints.high && { min: play.hints.high.min, text: play.hints.high.text } }} />
     <div class="navrow"><button class="btn ghost" data-goto="0"><span class="arr">←</span> <span>{t.s1}</span></button><button class="btn" data-goto="2"><span>{t.s3}</span> <span class="arr">→</span></button></div>
   </section>
@@ -71,14 +71,14 @@ const hl = (code: string) => code.replace(/&/g, '&amp;').replace(/</g, '&lt;')
         <div class="qz" data-correct={q.correct}>
           <p class="q">{q.q}</p>
           {q.a.map((a, i) => <button class="ans" data-ans={i}><span>{a}</span><span class="tag"></span></button>)}
-          <p class="fb" aria-live="polite" data-fb data-right={q.right} data-wrong={q.wrong}></p>
+          <p class="fb" aria-live="polite" data-fb data-right={q.right} data-wrong={q.wrong} data-why={q.why ? JSON.stringify(q.why) : undefined}></p>
         </div>
       ))}
     </div>
 
     <h3 class="display">{t.predict_h}</h3>
     <p class="muted read">{t.predict_p}</p>
-    <div class="predict" data-correct={d.predict.answer}>
+    <div class="predict" data-kind="cls" data-preset={d.predict.preset} data-seed={d.predict.seed} data-correct={d.predict.answer}>
       <div class="pdata"><Board lang={lang} variant="figure" preset={d.predict.preset} seed={d.predict.seed} height="230px" /></div>
       <div class="opts">{d.predict.options.map((o, i) => (
         <button class="opt" data-opt={i} aria-label={name(o)}>
@@ -87,6 +87,7 @@ const hl = (code: string) => code.replace(/&/g, '&amp;').replace(/</g, '&lt;')
         </button>
       ))}</div>
       <p class="fb" aria-live="polite" data-pfb data-why={d.predict.why}></p>
+      <button class="chip retry-btn" type="button" data-retry hidden>{c.retry_predict}</button>
     </div>
 
     {d.beat && <>
@@ -102,11 +103,12 @@ const hl = (code: string) => code.replace(/&/g, '&amp;').replace(/</g, '&lt;')
     <div class="read">
       <h2 class="display">{t.code_h}</h2>
       <p class="muted">{t.code_p}</p>
-<pre set:html={hl(d.code)} />
+      <CodeTab lang={lang} code={d.code} colabTry={d.colab_try} />
       <CodeOptions lang={lang} current={key}>
         <a class="btn ghost" href={href(lang, `compare/?a=${d.model}&b=${d.compare}`)}><span>{fill(t.compare_cta, { m: d.short })}</span> <span class="arr">→</span></a>
       </CodeOptions>
     </div>
+    {d.model === 'forest' && <PartRecap lang={lang} kind="cls" />}
     <NextLesson lang={lang} current={key} />
     <div class="navrow"><button class="btn ghost" data-goto="2"><span class="arr">←</span> <span>{t.s3}</span></button></div>
   </section>
@@ -153,6 +155,7 @@ const hl = (code: string) => code.replace(/&/g, '&amp;').replace(/</g, '&lt;')
   .opt.right { border-color: var(--ok); box-shadow: 0 3px 0 var(--ok); }
   .opt.wrong { border-color: var(--bad); box-shadow: 0 3px 0 var(--bad); }
   .opt.right .tag { color: var(--ok); } .opt.wrong .tag { color: var(--bad); }
+  .retry-btn { margin-top: 10px; } .retry-btn[hidden] { display: none; }
 
   .navrow { display: flex; justify-content: space-between; margin-top: 28px; }
 
@@ -166,6 +169,8 @@ const hl = (code: string) => code.replace(/&/g, '&amp;').replace(/</g, '&lt;')
 
 <script>
   import { setLessonHeroStep } from '../learn/hero';
+  import { Store, fitModel, type ModelName, type PresetName } from '../engine';
+  import { Board } from '../engine/board';
 
   const $$ = (s: string) => [...document.querySelectorAll<HTMLElement>(s)];
   const tabs = $$('.tab'), cards = $$('.card');
@@ -180,22 +185,28 @@ const hl = (code: string) => code.replace(/&/g, '&amp;').replace(/</g, '&lt;')
   tabs.forEach(t => t.addEventListener('click', () => go(Number(t.dataset.step))));
   $$('[data-goto]').forEach(b => b.addEventListener('click', () => go(Number(b.dataset.goto))));
 
-  // multiple choice: each .qz block is one question
+  // multiple choice: per-option `why` feedback when available
   $$('.qz').forEach(qz => {
     const fb = qz.querySelector<HTMLElement>('[data-fb]')!;
+    let whyArr: string[] | null = null;
+    if (fb.dataset.why) { try { whyArr = JSON.parse(fb.dataset.why); } catch { whyArr = null; } }
     qz.querySelectorAll<HTMLElement>('.ans').forEach(b => b.addEventListener('click', () => {
-      const ok = Number(b.dataset.ans) === Number(qz.dataset.correct);
+      const idx = Number(b.dataset.ans);
+      const ok = idx === Number(qz.dataset.correct);
       qz.querySelectorAll<HTMLElement>('.ans').forEach(x => { x.classList.remove('right', 'wrong'); x.querySelector('.tag')!.textContent = ''; });
       b.classList.add(ok ? 'right' : 'wrong');
       b.querySelector('.tag')!.textContent = ok ? '✓' : '✗';
-      fb.innerHTML = (ok ? fb.dataset.right : fb.dataset.wrong) ?? '';
+      fb.innerHTML = (whyArr && whyArr[idx]) || (ok ? fb.dataset.right : fb.dataset.wrong) || '';
       lit(fb);
     }));
   });
 
-  // predict the line: the first pick reveals the answer
+  // predict the line: the first pick reveals the answer; retry shuffles the dataset seed
   $$('.predict').forEach(box => {
     const fb = box.querySelector<HTMLElement>('[data-pfb]')!;
+    const retry = box.querySelector<HTMLElement>('[data-retry]');
+    const preset = (box.dataset.preset ?? 'moons') as PresetName;
+    let seed = Number(box.dataset.seed ?? 11);
     box.querySelectorAll<HTMLElement>('.opt').forEach(b => b.addEventListener('click', () => {
       if (box.classList.contains('done')) return;
       box.classList.add('done');
@@ -206,7 +217,22 @@ const hl = (code: string) => code.replace(/&/g, '&amp;').replace(/</g, '&lt;')
       });
       fb.textContent = fb.dataset.why ?? '';
       lit(fb);
+      if (retry) retry.hidden = false;
     }));
+    retry?.addEventListener('click', () => {
+      seed = (seed + 7) % 97 + 1;
+      box.classList.remove('done'); fb.textContent = ''; retry.hidden = true;
+      box.querySelectorAll<HTMLElement>('.opt').forEach(o => { o.classList.remove('right', 'wrong'); o.querySelector('.tag')!.textContent = ''; });
+      const canvases = [...box.querySelectorAll<HTMLCanvasElement>('canvas')];
+      if (!canvases.length) return;
+      const st = new Store(); st.preset(preset, seed); st.points.forEach(p => (p.test = false));
+      new Board(canvases[0], st, { static: true }).setModel(null);
+      canvases.slice(1).forEach(cv => {
+        const cfg = JSON.parse(cv.dataset.config ?? '{}');
+        const bd = new Board(cv, st, { static: true, cell: cfg.cell ?? 4, dot: cfg.dot ?? 3, tint: cfg.tint ?? 0.22 });
+        bd.setModel(fitModel(cfg.model as ModelName, cfg.params ?? {}, st.points));
+      });
+    });
   });
 
   go(0);

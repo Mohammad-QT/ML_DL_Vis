@@ -9,6 +9,7 @@ import LearnStep from './LearnStep.astro';
 import PlayIntro from './PlayIntro.astro';
 import LessonHero from './LessonHero.astro';
 import CodeOptions from './CodeOptions.astro';
+import CodeTab from './CodeTab.astro';
 import NextLesson from './NextLesson.astro';
 import Board from './Board.astro';
 import SelDemo from './SelDemo.astro';
@@ -47,8 +48,6 @@ const extra = findLesson(key)?.extra;
 const extraText = extras[lang];
 const prev = previousLesson(key);
 const steps = [t.s1, t.s2, t.s3, t.s4];
-const hl = (code: string) => code.replace(/&/g, '&amp;').replace(/</g, '&lt;')
-  .replace(/\b(from|import)\b|\b\d+(?:\.\d+)?\b/g, (m, kw) => `<span class="${kw ? 'k' : 'n'}">${m}</span>`);
 const play = d.play;
 ---
 <Base lang={lang} title={d.short} description={d.lede}>
@@ -80,7 +79,7 @@ const play = d.play;
     <StepOf lang={lang} />
   </div>
 
-  <LearnStep lang={lang} stepsHeading={d.steps_h} steps={d.steps} caution={d.caution} quick={d.quick} rich
+  <LearnStep lang={lang} stepsHeading={d.steps_h} steps={d.steps} caution={d.caution} quick={d.quick} deeper={d.deeper} rich
     previous={prev ? { href: href(lang, prev.path), label: fill(t.prev, { m: lessonName(lang, prev) }) } : undefined}>
     <slot />
   </LearnStep>
@@ -111,7 +110,7 @@ const play = d.play;
         <div class="qz" data-correct={q.correct}>
           <p class="q">{q.q}</p>
           {q.a.map((a, i) => <button class="ans" data-ans={i}><span>{a}</span><span class="tag"></span></button>)}
-          <p class="fb" aria-live="polite" data-fb data-right={q.right} data-wrong={q.wrong}></p>
+          <p class="fb" aria-live="polite" data-fb data-right={q.right} data-wrong={q.wrong} data-why={q.why ? JSON.stringify(q.why) : undefined}></p>
         </div>
       ))}
     </div>
@@ -122,7 +121,7 @@ const play = d.play;
     <div class="read">
       <h2 class="display">{t.code_h}</h2>
       <p class="muted">{extra === 'q-learning' ? extraText.qCode : pt.code_p}</p>
-<pre set:html={hl(d.code)} />
+      <CodeTab lang={lang} code={d.code} colabTry={d.colab_try} />
       <CodeOptions lang={lang} current={key}></CodeOptions>
     </div>
     <NextLesson lang={lang} current={key} />
@@ -190,12 +189,15 @@ const play = d.play;
   // multiple choice: each .qz block is one question
   $$('.qz').forEach(qz => {
     const fb = qz.querySelector<HTMLElement>('[data-fb]')!;
+    let whyArr: string[] | null = null;
+    if (fb.dataset.why) { try { whyArr = JSON.parse(fb.dataset.why); } catch { whyArr = null; } }
     qz.querySelectorAll<HTMLElement>('.ans').forEach(b => b.addEventListener('click', () => {
-      const ok = Number(b.dataset.ans) === Number(qz.dataset.correct);
+      const idx = Number(b.dataset.ans);
+      const ok = idx === Number(qz.dataset.correct);
       qz.querySelectorAll<HTMLElement>('.ans').forEach(x => { x.classList.remove('right', 'wrong'); x.querySelector('.tag')!.textContent = ''; });
       b.classList.add(ok ? 'right' : 'wrong');
       b.querySelector('.tag')!.textContent = ok ? '✓' : '✗';
-      fb.innerHTML = (ok ? fb.dataset.right : fb.dataset.wrong) ?? '';
+      fb.innerHTML = (whyArr && whyArr[idx]) || (ok ? fb.dataset.right : fb.dataset.wrong) || '';
       lit(fb);
     }));
   });

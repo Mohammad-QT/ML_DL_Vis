@@ -4,32 +4,35 @@ model: polynomial
 short: Ridge and Lasso
 title: Ridge and Lasso regularisation
 lede: Penalize large weights so the curve follows the pattern instead of the noise.
-figure: { preset: sine, seed: 16, caption: 'A high-degree curve with a Ridge penalty' }
+figure:
+  preset: sine
+  seed: 16
+  caption: A high-degree curve with a Ridge penalty
 steps:
-  - 'Turn x into polynomial features up to the chosen degree.'
-  - 'Scale each feature using the training points so the penalty treats the weights on the same footing.'
-  - 'Fit the curve while penalizing large weights. Ridge adds their squares; Lasso adds their absolute values.'
-  - 'Raise <b>alpha</b> to make the penalty stronger, and compare the error on training and test points.'
+  - Turn x into polynomial features up to the chosen degree.
+  - Scale each feature using the training points so the penalty treats the weights on the same footing.
+  - Fit the curve while penalizing large weights. Ridge adds their squares; Lasso adds their absolute values.
+  - Raise <b>alpha</b> to make the penalty stronger, and compare the error on training and test points.
 quick:
   steps:
-    - "Expand x into polynomial columns up to your degree"
-    - "Scale every column so the penalty treats all weights fairly"
+    - Expand x into polynomial columns up to your degree
+    - Scale every column so the penalty treats all weights fairly
     - "Penalize big weights: Ridge shrinks them; Lasso can zero them"
-    - "Raise <b>alpha</b> to smooth the curve and check test error"
-  caution: "Too much alpha flattens the curve; check it on held-out test points."
+    - Raise <b>alpha</b> to smooth the curve and check test error
+  caution: Too much alpha flattens the curve; check it on held-out test points.
   scene: regularization
   words:
-    scale: "Scaled"
-    ridge: "Ridge"
-    lasso: "Lasso"
-    alphaLow: "α = 0"
-    alphaMid: "α = 0.04"
+    scale: Scaled
+    ridge: Ridge
+    lasso: Lasso
+    alphaLow: α = 0
+    alphaMid: α = 0.04
 caution:
   h: Too much penalty can hide the pattern
-  p: 'A larger alpha can make the curve nearly flat. Judge it on new points, not just on how smooth it looks.'
+  p: A larger alpha can make the curve nearly flat. Judge it on new points, not just on how smooth it looks.
 play:
-  short: "Raise alpha and watch the weights shrink and the curve flatten."
-  p: 'Start at degree 9 with alpha at zero. Raise alpha slightly and watch the ends of the curve and the test error. Switch to Lasso and look for weights on the zero line. Then try a very large alpha.'
+  short: Raise alpha and watch the weights shrink and the curve flatten.
+  p: Start at degree 9 with alpha at zero. Raise alpha slightly and watch the ends of the curve and the test error. Switch to Lasso and look for weights on the zero line. Then try a very large alpha.
   preset: sine
   seed: 16
 ui:
@@ -46,12 +49,18 @@ ui:
   test: Test MSE
 quiz:
   - q: Which penalty can remove a feature by giving it a weight of exactly zero?
-    a: ['Lasso', 'Ridge', 'Both always remove features']
+    a:
+      - Lasso
+      - Ridge
+      - Both always remove features
     correct: 0
     right: Right. Lasso can set weights to zero, while Ridge usually only shrinks them.
     wrong: Lasso can give some weights an exact zero. Ridge generally makes them smaller without removing them.
   - q: What happens at alpha zero?
-    a: ['The polynomial degree drops to one', 'The penalty disappears', 'The intercept is forced to zero']
+    a:
+      - The polynomial degree drops to one
+      - The penalty disappears
+      - The intercept is forced to zero
     correct: 1
     right: Right. The fit then minimizes training error alone, just like ordinary least squares.
     wrong: Alpha zero turns the penalty off. It does not change the polynomial degree.
@@ -67,6 +76,10 @@ code: |
       regressor.fit(X_train, y_train)
       y_pred = regressor.predict(X_test)
 compare: polynomial
+deeper:
+  example: "Two curves fit training points similarly: one uses weights [1.2, −0.4], another uses [800, −795]. L2 penalty punishes the huge weights dramatically."
+  maths: "Ridge (L2): L + α Σ wⱼ². Lasso (L1): L + α Σ |wⱼ| (drives weak weights cleanly to exact zero for feature selection)."
+  when: Use Ridge when many correlated features matter a little; use Lasso when you suspect only a few features truly matter.
 ---
 A bendy curve can fit the training points closely but swing away from new points. <mark>Regularisation</mark> adds a cost for large weights. This gives the fit a reason to give up a little training accuracy if it can use smaller weights.
 

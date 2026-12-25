@@ -4,56 +4,108 @@ model: forest
 short: Random forest
 title: Random Forest Regression
 lede: Grow many different trees and average their answers.
-figure: { preset: sine, seed: 7 }
+figure:
+  preset: sine
+  seed: 7
 steps:
-  - 'For each tree, draw a random sample of the training points, with repeats. This is a <b>bootstrap</b> sample.'
-  - 'Grow a regression tree on that sample.'
-  - 'Repeat for as many trees as you set.'
-  - 'A new x is sent through every tree, and the forest predicts the average of their answers.'
+  - For each tree, draw a random sample of the training points, with repeats. This is a <b>bootstrap</b> sample.
+  - Grow a regression tree on that sample.
+  - Repeat for as many trees as you set.
+  - A new x is sent through every tree, and the forest predicts the average of their answers.
 quick:
   steps:
-    - "Draw a random <b>bootstrap</b> sample with repeats for each tree"
-    - "Grow a staircase regression tree on that sample"
-    - "Repeat to grow many different trees"
-    - "Send a new x through every tree and average the answers"
-  caution: "Extra trees calm jitter, but predictions go flat outside the training data."
+    - Draw a random <b>bootstrap</b> sample with repeats for each tree
+    - Grow a staircase regression tree on that sample
+    - Repeat to grow many different trees
+    - Send a new x through every tree and average the answers
+  caution: Extra trees calm jitter, but predictions go flat outside the training data.
   scene: 2-forest
   words:
-    bootstrap: "Bootstrap"
-    treeN: "Tree {n}"
-    trees: "3 trees"
-    avg: "Average"
+    bootstrap: Bootstrap
+    treeN: Tree {n}
+    trees: 3 trees
+    avg: Average
 caution:
   h: More trees will not fix a bad idea
-  p: 'Extra trees calm the jitter and almost never hurt, but they cost time and stop helping after a point. A forest also cannot predict beyond the y values it saw: <mark>outside the data, it goes flat</mark>.'
+  p: "Extra trees calm the jitter and almost never hurt, but they cost time and stop helping after a point. A forest also cannot predict beyond the y values it saw: <mark>outside the data, it goes flat</mark>."
 play:
-  short: "Add trees and watch the jagged staircase turn into a smoother fit."
-  p: 'Start with one tree: a jagged staircase. Add trees and watch the average smooth out. Then try the Outliers preset.'
+  short: Add trees and watch the jagged staircase turn into a smoother fit.
+  p: "Start with one tree: a jagged staircase. Add trees and watch the average smooth out. Then try the Outliers preset."
   preset: sine
   seed: 5
   hints:
-    low: { max: 1, text: 'One tree: a jagged staircase that follows its own sample.' }
-    high: { min: 30, text: 'Many trees: the average is smooth, and adding more changes little.' }
+    low:
+      max: 1
+      text: "One tree: a jagged staircase that follows its own sample."
+    high:
+      min: 30
+      text: "Many trees: the average is smooth, and adding more changes little."
+  missions:
+    - id: t1
+      text: Lower Trees to 1.
+      done: Just one tree — a jumpy staircase built from a single bootstrap sample.
+      check: param<=1
+    - id: t30
+      text: Raise Trees to 30 or more.
+      done: Averaging smooths out the jumps and usually lifts test R².
+      check: param>=30
+    - id: outliers
+      text: Try the Outliers preset.
+      done: Notice how far-away points still cannot break the whole curve.
+      check: preset:outliers
 beat:
   preset: sine
   seed: 5
-  start: { trees: 1 }
+  start:
+    trees: 1
   target: 0.94
 quiz:
-  - q: 'Why does averaging many trees help?'
+  - q: Why does averaging many trees help?
     a:
-      - 'Each tree overfits in a different way, so the mistakes partly cancel out'
-      - 'Each tree is perfect, so the average is perfect'
-      - 'It makes the curve a straight line'
+      - Each tree overfits in a different way, so the mistakes partly cancel out
+      - Each tree is perfect, so the average is perfect
+      - It makes the curve a straight line
     correct: 0
-    right: 'Right. Every tree sees a different bootstrap sample and makes different mistakes. Averaging them cancels much of the noise.'
-    wrong: 'Not quite. Single trees are noisy. Averaging many different ones smooths out their individual mistakes.'
+    right: Right. Every tree sees a different bootstrap sample and makes different mistakes. Averaging them cancels much of the noise.
+    wrong: Not quite. Single trees are noisy. Averaging many different ones smooths out their individual mistakes.
+    why:
+      - Right. Different samples yield different errors, so averaging cancels much of the noise.
+      - Individual deep trees are quite noisy — the ensemble strength comes from averaging them.
+      - It stays flexible and curved, just with much finer steps.
+  - q: What happens if you ask a Random Forest regressor to predict outside the range of y it trained on?
+    a:
+      - It stays flat inside the range of training values
+      - It keeps extrapolating linearly forever
+      - It raises an error
+    correct: 0
+    right: Right. An average of training values can never go higher than the max or lower than the min.
+    wrong: Not quite. Since every tree predicts an average of training points, their combined average stays inside that range.
+    why:
+      - Right. Averaging training targets can never extrapolate past the observed min/max.
+      - Only parametric models like linear or polynomial regression extrapolate trends.
+      - It happily returns a flat prediction without raising any error.
 code: |
   from sklearn.ensemble import RandomForestRegressor
   regressor = RandomForestRegressor(n_estimators=100, random_state=0)
   regressor.fit(X_train, y_train)
   y_pred = regressor.predict(X_test)
 compare: tree
+deeper:
+  example: Three trees predict 12, 15, and 18 for the same x. The forest averages them to 15 — calming the jump of any single tree.
+  maths: ŷ = (1/B) Σ T_b(x), where each tree T_b fits a bootstrap sample of size n drawn with replacement.
+  when: "Go-to baseline for real tabular regression: robust, accurate, no scaling required. Cannot extrapolate beyond training min/max."
+colab_try:
+  - Compare n_estimators=5 vs 100 vs 300 on test R² and runtime.
+  - Try predicting on a new input outside the training range to see it flatten.
+predict:
+  preset: sine
+  seed: 7
+  options:
+    - linear
+    - forest
+    - tree
+  answer: 1
+  why: A forest averages many staircases, producing noticeably finer, smoother steps than a single tree.
 ---
 One tree is easy to read but jumpy: change a few points and its steps move. A <mark>random forest</mark> grows many trees, each on a slightly different random sample of the data, and takes the <b>average</b>. The jumpiness cancels out and the curve gets smoother and more reliable.
 

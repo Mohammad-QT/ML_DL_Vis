@@ -3,7 +3,8 @@ id: eclat
 short: Eclat
 title: Eclat
 lede: Give each basket a number. Find items bought together by seeing which numbers their lists share.
-figure: { caption: 'The top rows show two items’ basket IDs. The green marks show the IDs in both rows.' }
+figure:
+  caption: The top rows show two items’ basket IDs. The green marks show the IDs in both rows.
 steps_h: How Eclat works
 steps:
   - Read the baskets once. For each item, record the IDs of baskets that contain it.
@@ -11,33 +12,39 @@ steps:
   - Extend groups that pass minimum support. Intersect their shared IDs with the next item’s IDs instead of reading the baskets again.
 quick:
   steps:
-    - "Read the baskets once and list each item’s basket IDs"
-    - "Intersect two ID lists to keep shared baskets and count support"
-    - "Extend frequent pairs by intersecting ID lists, never rescanning baskets"
-  caution: "Frequent pairs are not rules yet; check confidence and lift too."
+    - Read the baskets once and list each item’s basket IDs
+    - Intersect two ID lists to keep shared baskets and count support
+    - Extend frequent pairs by intersecting ID lists, never rescanning baskets
+  caution: Frequent pairs are not rules yet; check confidence and lift too.
   scene: eclat
   words:
-    baskets: "Baskets"
-    tidLists: "ID lists"
-    pasta: "Pasta"
-    sauce: "Sauce"
-    cheese: "Cheese"
-    support: "Support {n}"
+    baskets: Baskets
+    tidLists: ID lists
+    pasta: Pasta
+    sauce: Sauce
+    cheese: Cheese
+    support: Support {n}
 caution:
   h: A frequent pair is not a rule
   p: Support only tells you how often the pair occurs. To say pasta → sauce and judge how useful that rule is, also check how often sauce occurs among pasta baskets and among all baskets.
 play:
-  short: "Pick two items and look for the highlighted baskets that contain both."
-  p: 'Pick two items, or choose a pair from the table. The highlights show the basket IDs in both lists. Edit a basket or load Pasta night to change the overlap.'
+  short: Pick two items and look for the highlighted baskets that contain both.
+  p: Pick two items, or choose a pair from the table. The highlights show the basket IDs in both lists. Edit a basket or load Pasta night to change the overlap.
 ui: {}
 quiz:
   - q: Pasta is in baskets 1, 2 and 5. Sauce is in baskets 2, 3 and 5. Which baskets have both?
-    a: ['1 and 3', '2 and 5', '1, 2, 3 and 5']
+    a:
+      - 1 and 3
+      - 2 and 5
+      - 1, 2, 3 and 5
     correct: 1
     right: Yes. Only 2 and 5 are in both lists.
     wrong: Keep the IDs shared by the lists, not all the IDs from either list.
   - q: Why can Eclat be faster than Apriori?
-    a: [It lowers the support threshold, It uses only the first few baskets, It reuses ID lists instead of scanning all baskets for each new level]
+    a:
+      - It lowers the support threshold
+      - It uses only the first few baskets
+      - It reuses ID lists instead of scanning all baskets for each new level
     correct: 2
     right: Yes. After Eclat builds the ID lists, it can count support by intersecting them.
     wrong: Eclat uses the same baskets and threshold. The difference is how it counts support.
@@ -50,6 +57,10 @@ code: |
 
   shared = tids['pasta'] & tids['sauce']
   print(sorted(shared), len(shared) / len(baskets))
+deeper:
+  example: "Instead of scanning 100 baskets repeatedly, Eclat stores bread: {b1, b4, b9} and milk: {b1, b7, b9}. Their intersection {b1, b9} gives the count immediately."
+  maths: Support(A ∪ B) = |tid(A) ∩ tid(B)| / N using vertical transaction-ID sets.
+  when: Faster than Apriori on dense baskets when you only need frequent itemsets (not directed rules with confidence/lift).
 ---
 Instead of storing a list of **items in each basket**, Eclat stores a list of **basket IDs for each item**. These are called <mark>transaction ID lists</mark>, or tid-lists. To count baskets with both pasta and sauce, keep only the IDs that appear in both lists. This is their intersection.
 

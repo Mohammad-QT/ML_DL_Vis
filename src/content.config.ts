@@ -17,7 +17,21 @@ const quiz = z.array(z.object({
   correct: z.number(),
   right: z.string(),
   wrong: z.string(),
+  /** Optional per-option explanations (same length as `a`). */
+  why: z.array(z.string()).optional(),
 })).min(1);
+const mission = z.object({
+  id: z.string(),
+  text: z.string(),
+  done: z.string(),
+  check: z.string(),
+});
+const deeper = z.object({
+  example: z.string(),
+  maths: z.string(),
+  when: z.string(),
+}).optional();
+const colab_try = z.array(z.string()).optional();
 const hint = z.object({ text: z.string() });
 const quick = z.object({
   steps: z.array(z.string()).min(3).max(4),
@@ -53,6 +67,7 @@ const lessons = defineCollection({
     figure: z.object({ preset, seed: z.number(), cell: z.number().optional(), dot: z.number().optional(), tint: z.number().optional() }),
     steps: z.array(z.string()).min(3).max(4),
     quick,
+    deeper,
     caution: z.object({ h: z.string(), p: z.string() }),
     play: playIntro.extend({
       preset,
@@ -63,6 +78,7 @@ const lessons = defineCollection({
         low: hint.extend({ max: z.number() }).optional(),
         high: hint.extend({ min: z.number() }).optional(),
       }).default({}),
+      missions: z.array(mission).optional(),
     }),
     quiz,
     /** "Predict the line": three models drawn on the same data; `answer` is the index of this lesson's model. */
@@ -71,6 +87,7 @@ const lessons = defineCollection({
     beat: z.object({ preset, seed: z.number(), start: z.number(), target: z.number() }).optional(),
     /** scikit-learn snippet, plain text. */
     code: z.string(),
+    colab_try,
     /** Lesson to suggest in the Compare link. */
     compare: model,
   }),
@@ -88,12 +105,14 @@ const prep = defineCollection({
     steps_h: z.string(),
     steps: z.array(z.string()).min(3).max(4),
     quick,
+    deeper,
     caution: z.object({ h: z.string(), p: z.string() }),
     play: playIntro,
     /** Words used by the interactive (labels, notes). Same keys in every language. */
     ui: z.record(z.string(), z.string()).default({}),
     quiz,
     code: z.string(),
+    colab_try,
   }),
 });
 
@@ -112,6 +131,7 @@ const regression = defineCollection({
     figure: z.object({ preset: regPreset, seed: z.number(), caption: z.string().optional() }),
     steps: z.array(z.string()).min(3).max(4),
     quick,
+    deeper,
     caution: z.object({ h: z.string(), p: z.string() }),
     play: playIntro.extend({
       preset: regPreset,
@@ -121,13 +141,17 @@ const regression = defineCollection({
         low: hint.extend({ max: z.number() }).optional(),
         high: hint.extend({ min: z.number() }).optional(),
       }).default({}),
+      missions: z.array(mission).optional(),
     }),
     /** Words used by the Multiple linear interactive. */
     ui: z.record(z.string(), z.string()).default({}),
     quiz,
+    /** "Predict the curve": three regressors drawn on the same 1-D data. */
+    predict: z.object({ preset: regPreset, seed: z.number(), options: z.array(regModel).length(3), answer: z.number(), why: z.string() }).optional(),
     /** "Beat the score": fixed data and split; reach test R² of `target` (0-1) by moving the sliders away from `start`. */
     beat: z.object({ preset: regPreset, seed: z.number(), start: z.record(z.string(), z.number()), target: z.number() }).optional(),
     code: z.string(),
+    colab_try,
     /** Regressor to suggest in the Compare link. */
     compare: regModel,
   }),
@@ -145,11 +169,13 @@ const selection = defineCollection({
     steps_h: z.string(),
     steps: z.array(z.string()).min(3).max(4),
     quick,
+    deeper,
     caution: z.object({ h: z.string(), p: z.string() }),
     play: playIntro,
     ui: z.record(z.string(), z.string()).default({}),
     quiz,
     code: z.string(),
+    colab_try,
   }),
 });
 
@@ -161,11 +187,13 @@ const customBoardLesson = z.object({
   steps_h: z.string(),
   steps: z.array(z.string()).min(3).max(4),
   quick,
+  deeper,
   caution: z.object({ h: z.string(), p: z.string() }),
   play: playIntro,
   ui: z.record(z.string(), z.string()),
   quiz: quiz.length(2),
   code: z.string(),
+  colab_try,
 });
 
 const clustering = defineCollection({

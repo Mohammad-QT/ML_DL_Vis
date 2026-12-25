@@ -3,7 +3,8 @@ id: dbscan
 short: DBSCAN
 title: DBSCAN
 lede: Find clusters by following chains of nearby points. Leave isolated points out instead of forcing them into a group.
-figure: { caption: 'Core dots, border rings, and noise crosses.' }
+figure:
+  caption: Core dots, border rings, and noise crosses.
 steps_h: How DBSCAN works
 steps:
   - Draw a circle of radius eps around a point. Count every point in or on the circle, including the centre point.
@@ -12,27 +13,27 @@ steps:
   - Attach any remaining point within eps of a core point as a border point. Mark the rest as noise.
 quick:
   steps:
-    - "Count every point inside radius eps around a point"
-    - "Mark points with at least minPts neighbours as core"
-    - "Chain nearby core points together into clusters"
-    - "Attach nearby border points and mark leftovers as noise"
-  caution: "One radius sets every group, so scale features before choosing eps."
+    - Count every point inside radius eps around a point
+    - Mark points with at least minPts neighbours as core
+    - Chain nearby core points together into clusters
+    - Attach nearby border points and mark leftovers as noise
+  caution: One radius sets every group, so scale features before choosing eps.
   scene: dbscan
   words:
-    minPts: "minPts = 4"
-    count: "Count"
-    core: "Core"
-    border: "Border"
-    noise: "Noise"
-    clusters: "Clusters"
+    minPts: minPts = 4
+    count: Count
+    core: Core
+    border: Border
+    noise: Noise
+    clusters: Clusters
 caution:
   h: One radius for all clusters
   p: A small radius can break up a sparse group. A large radius can connect groups you meant to keep separate. If your features use different units, scale them before choosing the radius.
 play:
-  short: "Hover over points to see which neighbours fall inside the radius."
-  short_touch: "Drag across the board to see which neighbours fall inside the radius."
-  p: 'Hover over the board to see the radius around the closest point. Move the sliders, watch the counts, then try Moons and see how the two clusters bend.'
-  p_touch: 'Touch and drag on the board to see the radius around the closest point. Move the sliders, watch the counts, then try Moons and see how the two clusters bend.'
+  short: Hover over points to see which neighbours fall inside the radius.
+  short_touch: Drag across the board to see which neighbours fall inside the radius.
+  p: Hover over the board to see the radius around the closest point. Move the sliders, watch the counts, then try Moons and see how the two clusters bend.
+  p_touch: Touch and drag on the board to see the radius around the closest point. Move the sliders, watch the counts, then try Moons and see how the two clusters bend.
 ui:
   preset: Points
   noisy: Noisy blobs
@@ -52,12 +53,18 @@ ui:
   noise: Noise
 quiz:
   - q: The radius around a point includes the point itself and three neighbors. Minimum points is four. What kind of point is it?
-    a: [Core, Border, Noise]
+    a:
+      - Core
+      - Border
+      - Noise
     correct: 0
     right: Yes. The point itself counts, which brings the total to four.
     wrong: Count the centre point too. Four points meet the minimum, so this is a core point.
   - q: Two dense groups sit far apart. What might happen if you increase the radius too much?
-    a: [Every point becomes noise, The groups join into one, The two groups always stay separate]
+    a:
+      - Every point becomes noise
+      - The groups join into one
+      - The two groups always stay separate
     correct: 1
     right: Yes. A large radius can let a chain of core points connect both groups.
     wrong: A larger radius reaches farther. It can connect core points that used to be in separate groups.
@@ -69,6 +76,10 @@ code: |
   model = DBSCAN(eps=0.18, min_samples=5)
   labels = model.fit_predict(points)
   print("Noise points:", (labels == -1).sum())
+deeper:
+  example: If eps = 0.08 and min_samples = 4, a point with 5 neighbours inside radius 0.08 is a core point. A lone point with 0 neighbours is labelled −1 (noise).
+  maths: Points are core (≥ min_samples within ε), border (within ε of a core point), or noise (−1). Clusters are connected core chains.
+  when: Wins on arbitrary shapes (moons, rings) and messy data with outliers. Struggles when clusters have wildly different densities.
 ---
 K-Means assigns every point to its nearest centre. That can cut one crescent into pieces when two crescents wrap around each other. DBSCAN instead finds <mark>dense neighborhoods</mark> and connects them. You choose a neighborhood size, not a cluster count.
 

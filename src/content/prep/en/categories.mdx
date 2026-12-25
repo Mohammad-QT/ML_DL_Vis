@@ -3,7 +3,10 @@ id: categories
 short: Text categories
 title: Text categories
 lede: Models need numbers. A Country column holds words, so we turn each word into numbers.
-figure: { preset: xor, seed: 4, caption: Categories become numbers }
+figure:
+  preset: xor
+  seed: 4
+  caption: Categories become numbers
 steps_h: How one-hot encoding works
 steps:
   - List the different categories, A to Z.
@@ -12,22 +15,22 @@ steps:
   - Drop the original text column.
 quick:
   steps:
-    - "List every unique category from A to Z"
-    - "Create one new column for each category"
-    - "Put 1 in the matching column and 0 elsewhere"
-    - "Drop the original text column"
-  caution: "Plain label codes (0, 1, 2) invent a fake order; use one-hot when unsure."
+    - List every unique category from A to Z
+    - Create one new column for each category
+    - Put 1 in the matching column and 0 elsewhere
+    - Drop the original text column
+  caution: Plain label codes (0, 1, 2) invent a fake order; use one-hot when unsure.
   scene: categories
   words:
-    country: "Country"
-    france: "France"
-    germany: "Germany"
-    spain: "Spain"
+    country: Country
+    france: France
+    germany: Germany
+    spain: Spain
 caution:
   h: Numbers carry an order
-  p: 'Tree models cope with label codes, but models built on distance or lines, like K-NN, SVM and logistic regression, <mark>take the order literally</mark>. When in doubt, use one-hot.'
+  p: Tree models cope with label codes, but models built on distance or lines, like K-NN, SVM and logistic regression, <mark>take the order literally</mark>. When in doubt, use one-hot.
 play:
-  short: "Switch encodings and compare one numbered column with separate columns for each category."
+  short: Switch encodings and compare one numbered column with separate columns for each category.
   p: Switch between the two encodings. In label mode, read the panel on the side. The numbers invent an order.
 ui:
   col_country: Country
@@ -36,31 +39,38 @@ ui:
   onehot: One-hot encoding
   order: The model sees
   no_order: Three separate yes/no columns. No country is bigger than another.
-  note_label: 'Spain is 2 and France is 0, so a distance-based model thinks Spain is twice as far from France as Germany is. Nothing in the data says that.'
-  note_onehot: 'Each row has a single 1. Every country is the same distance from every other, so no order sneaks in. The price is one extra column per country.'
+  note_label: Spain is 2 and France is 0, so a distance-based model thinks Spain is twice as far from France as Germany is. Nothing in the data says that.
+  note_onehot: Each row has a single 1. Every country is the same distance from every other, so no order sneaks in. The price is one extra column per country.
 quiz:
-  - q: 'Label encoding turns France, Germany and Spain into 0, 1 and 2. What problem can this cause?'
+  - q: Label encoding turns France, Germany and Spain into 0, 1 and 2. What problem can this cause?
     a:
       - The model may treat the countries as ordered, as if Spain > France
       - The column becomes too long
       - The countries get deleted
     correct: 0
-    right: 'Right. Numbers have an order and a distance, and countries have neither. That is why we use <mark>one-hot</mark>.'
-    wrong: 'Not quite. Go back to Play and read the panel in label mode.'
+    right: Right. Numbers have an order and a distance, and countries have neither. That is why we use <mark>one-hot</mark>.
+    wrong: Not quite. Go back to Play and read the panel in label mode.
   - q: You one-hot encode a column with 5 different countries. How many new columns do you get?
     a:
-      - '1'
-      - '5'
-      - '25'
+      - "1"
+      - "5"
+      - "25"
     correct: 1
     right: Right. One column per category.
-    wrong: 'Not this one. Switch to one-hot in Play and count the columns for 3 countries.'
+    wrong: Not this one. Switch to one-hot in Play and count the columns for 3 countries.
 code: |
   from sklearn.compose import ColumnTransformer
   from sklearn.preprocessing import OneHotEncoder
 
   ct = ColumnTransformer([('country', OneHotEncoder(), [0])], remainder='passthrough')
   X = ct.fit_transform(X)   # country becomes 0/1 columns, the other columns pass through
+deeper:
+  example: "If Country = {France, Germany, Spain}, one-hot creates [1,0,0], [0,1,0], [0,0,1]. Every pair has the exact same Euclidean distance: √2 ≈ 1.41."
+  maths: With k categories, one-hot yields k binary columns (or k−1 with drop="first" for linear models to avoid linear dependence).
+  when: Use one-hot for unordered categories with K-NN, SVM, and linear/neural models; ordered codes suit true rankings (low < medium < high).
+colab_try:
+  - Print X[:5] before and after OneHotEncoder to count the new columns.
+  - Add drop="first" inside OneHotEncoder() to avoid the dummy variable trap.
 ---
 A model can only do maths on numbers. A column like **Country** (France, Spain, Germany) has to be encoded first. There are two ways.
 

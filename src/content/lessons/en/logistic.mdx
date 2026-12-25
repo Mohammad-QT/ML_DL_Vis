@@ -3,62 +3,98 @@ model: logistic
 short: Logistic regression
 title: Logistic Regression
 lede: Draw one straight line between the classes, and give every point a probability based on which side it sits on.
-figure: { preset: blobs, seed: 11, cell: 4, dot: 3.6, tint: 0.24 }
+figure:
+  preset: blobs
+  seed: 11
+  cell: 4
+  dot: 3.6
+  tint: 0.24
 steps:
   - Give each feature a <b>weight</b> and add them up into one score.
   - Squash the score into a probability between 0 and 1.
-  - 'Above 0.5 means class B. Below means class A.'
+  - Above 0.5 means class B. Below means class A.
   - Training nudges the weights until the training points get the best probabilities.
 quick:
   steps:
-    - "Combine features with weights into a single score"
-    - "Squash that score into a probability between 0 and 1"
-    - "Predict class B above 0.5, and class A below"
-    - "Training nudges the weights to separate the classes best"
-  caution: "The boundary is always a straight line, so rings cannot be split."
+    - Combine features with weights into a single score
+    - Squash that score into a probability between 0 and 1
+    - Predict class B above 0.5, and class A below
+    - Training nudges the weights to separate the classes best
+  caution: The boundary is always a straight line, so rings cannot be split.
   scene: logistic
   words:
-    score: "Score"
-    prob: "Probability"
+    score: Score
+    prob: Probability
     cutoff: "0.5"
-    train: "Fit weights"
+    train: Fit weights
 caution:
   h: One straight line, nothing else
-  p: 'The boundary is always a straight line. If one group wraps around the other, like rings or moons, logistic regression <mark>cannot separate them</mark>. Switch to a model that bends.'
+  p: The boundary is always a straight line. If one group wraps around the other, like rings or moons, logistic regression <mark>cannot separate them</mark>. Switch to a model that bends.
 play:
-  short: "Add points from both classes and watch the straight boundary tilt."
+  short: Add points from both classes and watch the straight boundary tilt.
   p: Add points of both classes and watch the line tilt to keep them apart. Then load Moons or Circles and see how it struggles.
   preset: blobs
   seed: 3
   hints: {}
+  missions:
+    - id: moons
+      text: Load the Moons dataset.
+      done: Notice how a single straight line cuts right through both moons.
+      check: preset:moons
+    - id: circles
+      text: Switch to Circles.
+      done: No straight line can wrap around an inner ring — you need a curved model.
+      check: preset:circles
+    - id: add
+      text: Click the board to add a point inside the other class.
+      done: Watch the whole line tilt to keep mistakes small.
+      check: add
 quiz:
-  - q: '''You train logistic regression on two groups shaped like rings, one inside the other. What does its line look like?'''
+  - q: You train logistic regression on two groups shaped like rings, one inside the other. What does its line look like?
     a:
       - A curve that wraps around the inner ring
       - A single straight line that cannot separate the rings
       - Lots of small boxes
     correct: 1
-    right: 'Right. Logistic regression only draws a straight line, so ring-shaped groups are out of its reach.'
-    wrong: 'Not quite. Go to Play, load Circles and look at the line.'
-  - q: '''The model says a customer has a 0.85 chance of buying. Which class does it pick?'''
+    right: Right. Logistic regression only draws a straight line, so ring-shaped groups are out of its reach.
+    wrong: Not quite. Go to Play, load Circles and look at the line.
+    why:
+      - A linear model cannot bend into a ring — try Kernel SVM or K-NN for curves.
+      - Right. Logistic regression only draws a straight line, so ring-shaped groups are out of its reach.
+      - Boxes are the signature of a decision tree, not logistic regression.
+  - q: The model says a customer has a 0.85 chance of buying. Which class does it pick?
     a:
       - Bought, because 0.85 is above 0.5
       - Did not buy, because 0.85 is not 1
       - It cannot decide until you add more data
     correct: 0
-    right: 'Right. Anything above 0.5 goes to class B, so this customer is predicted to buy.'
-    wrong: 'Not quite. The model picks class B whenever its probability is above 0.5.'
+    right: Right. Anything above 0.5 goes to class B, so this customer is predicted to buy.
+    wrong: Not quite. The model picks class B whenever its probability is above 0.5.
+    why:
+      - Right. Anything above 0.5 goes to class B, so this customer is predicted to buy.
+      - The model does not need 100% certainty — the cutoff is 0.5.
+      - It already has a trained model; 0.85 is a clear prediction for Bought.
 predict:
   preset: moons
   seed: 11
-  options: [tree, logistic, knn]
+  options:
+    - tree
+    - logistic
+    - knn
   answer: 1
-  why: 'Logistic regression draws one straight line, whatever the data looks like. Here it cuts the moons in half and gets some points wrong.'
+  why: Logistic regression draws one straight line, whatever the data looks like. Here it cuts the moons in half and gets some points wrong.
 code: |
   from sklearn.linear_model import LogisticRegression
   classifier = LogisticRegression(random_state=0)
   classifier.fit(X_train, y_train)
   y_pred = classifier.predict(X_test)
 compare: knn
+deeper:
+  example: Score z = 0 → probability 0.50 (right on the line). Score z = +2 → sigmoid(2) ≈ 0.88 (class B). Score z = −2 → 0.12 (class A).
+  maths: p = 1 / (1 + e⁻ᶻ), where z = b₀ + w·x. Trained by minimising log-loss (binary cross-entropy).
+  when: Best fast, explainable baseline for binary problems where classes are roughly linearly separable and calibrated probabilities matter.
+colab_try:
+  - Change C=1.0 to C=0.05 and C=100 in LogisticRegression and compare the test accuracy.
+  - Skip StandardScaler and check whether the boundary shifts on unscaled features.
 ---
 Logistic regression is the simplest classifier. It scores each point with a weighted sum of its features, turns that score into a <mark>probability</mark>, and the 0.5 mark becomes your line. If the probability that you buy is 0.85, it bets you will.

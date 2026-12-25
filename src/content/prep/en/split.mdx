@@ -3,32 +3,35 @@ id: split
 short: Train/test split
 title: Train/test split
 lede: Hide some data from the model, so its score tells you how it will do on new cases.
-figure: { preset: moons, seed: 9, caption: Hold some points back }
+figure:
+  preset: moons
+  seed: 9
+  caption: Hold some points back
 steps_h: How the split works
 steps:
-  - 'Shuffle the row numbers, using the <code>random_state</code> seed.'
+  - Shuffle the row numbers, using the <code>random_state</code> seed.
   - Take the first share (the test size) as the test set.
   - Everything else is the training set.
   - Train on the training set only. Score on the test set at the end.
 quick:
   steps:
-    - "Shuffle all rows using a fixed <b>random_state</b> seed"
-    - "Set aside the first share as the test set"
-    - "Keep every remaining row as the training set"
-    - "Train on training rows, then score on test rows"
+    - Shuffle all rows using a fixed <b>random_state</b> seed
+    - Set aside the first share as the test set
+    - Keep every remaining row as the training set
+    - Train on training rows, then score on test rows
   caution: "Split first: never fit a scaler or imputer on test rows."
   scene: split
   words:
-    train: "Train"
-    test: "Test"
-    model: "Model"
-    score: "Test score"
+    train: Train
+    test: Test
+    model: Model
+    score: Test score
 caution:
   h: Split before you fit anything
-  p: 'Scalers and imputers learn numbers (means, spreads) from data. Fit them on the <b>training</b> set only. If test information leaks in, the test score <mark>looks better than it should</mark>.'
+  p: Scalers and imputers learn numbers (means, spreads) from data. Fit them on the <b>training</b> set only. If test information leaks in, the test score <mark>looks better than it should</mark>.
 play:
-  short: "Change the test share and watch how many points go into each group."
-  p: 'Drag the slider to change the test share. Press Re-shuffle for a new random split, then type an old random_state back in: the same points come back.'
+  short: Change the test share and watch how many points go into each group.
+  p: "Drag the slider to change the test share. Press Re-shuffle for a new random split, then type an old random_state back in: the same points come back."
 ui:
   alt: Points split into train and test
   share: Test share
@@ -44,21 +47,28 @@ quiz:
       - You get a different split
       - The split fails
     correct: 0
-    right: 'Right. <code>random_state</code> fixes the shuffle, so the split is <mark>repeatable</mark>.'
-    wrong: 'Not quite. Go back to Play, type the same random_state twice, and compare.'
+    right: Right. <code>random_state</code> fixes the shuffle, so the split is <mark>repeatable</mark>.
+    wrong: Not quite. Go back to Play, type the same random_state twice, and compare.
   - q: Why do we hide test data from the model?
     a:
       - So the score shows how it handles new cases
       - To make training faster
       - Because test data is lower quality
     correct: 0
-    right: 'Right. A model can memorise what it has seen. Only <mark>unseen</mark> points show if it really learned.'
-    wrong: 'Not this one. Test data is just as good. It is kept apart so the score is honest.'
+    right: Right. A model can memorise what it has seen. Only <mark>unseen</mark> points show if it really learned.
+    wrong: Not this one. Test data is just as good. It is kept apart so the score is honest.
 code: |
   from sklearn.model_selection import train_test_split
 
   X_train, X_test, y_train, y_test = train_test_split(
       X, y, test_size=0.25, random_state=0)
+deeper:
+  example: With 1,000 rows and test_size=0.25, 750 train the model and 250 test it. On imbalanced classes (5% fraud), stratified splitting keeps ~12 fraud rows in test.
+  maths: Empirical test error estimates true unseen error. Smaller test sets carry higher variance (rough uncertainty ≈ √(p(1−p)/n)).
+  when: Always split before fitting imputers, scalers, or encoders. Use 20–30% for test on small tables, or k-fold cross-validation.
+colab_try:
+  - Change random_state from 0 to 42 and compare the test accuracy.
+  - Try test_size=0.2 and test_size=0.4 to see how the split size changes the score.
 ---
 If you test a model on the same points it learned from, it can simply remember them and look perfect. So before training, set aside a share of the rows as the <mark>test set</mark>. The rest is the **training set**. On every board in this course, the ringed points are the test set.
 

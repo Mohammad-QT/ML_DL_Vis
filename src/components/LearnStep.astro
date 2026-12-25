@@ -1,5 +1,5 @@
 ---
-import { fill, learn, lesson, type Lang } from '../i18n/ui';
+import { common, fill, learn, lesson, type Lang } from '../i18n/ui';
 
 interface Props {
   lang: Lang;
@@ -7,12 +7,14 @@ interface Props {
   steps: string[];
   caution: { h: string; p: string };
   quick?: { steps: string[]; caution: string; scene: string; words?: Record<string, string> };
+  deeper?: { example: string; maths: string; when: string };
   previous?: { href: string; label: string };
   previousPlaceholder?: boolean;
   rich?: boolean;
 }
 
-const { lang, stepsHeading, steps, caution, quick, previous, previousPlaceholder, rich } = Astro.props;
+const { lang, stepsHeading, steps, caution, quick, deeper, previous, previousPlaceholder, rich } = Astro.props;
+const c = common[lang];
 const t = lesson[lang];
 const l = learn[lang];
 ---
@@ -61,6 +63,7 @@ const l = learn[lang];
           <button type="button" class="chip learn-pause" data-learn-pause aria-pressed="false">{l.pause}</button>
         </div>
         <p class="learn-caution">{quick.caution}</p>
+        {deeper && <button type="button" class="deeper-link" data-switch-detailed>{c.deeper_switch}</button>}
       </div>
     </>
   )}
@@ -69,6 +72,22 @@ const l = learn[lang];
       <h2 class="display">{t.idea_h}</h2>
       <slot />
     </div>
+    {deeper && (
+      <div class="deeper-grid">
+        <article class="dp-card">
+          <span class="label">{c.deeper_example}</span>
+          <p set:html={deeper.example} />
+        </article>
+        <article class="dp-card">
+          <span class="label">{c.deeper_maths}</span>
+          <p set:html={deeper.maths} />
+        </article>
+        <article class="dp-card">
+          <span class="label">{c.deeper_when}</span>
+          <p set:html={deeper.when} />
+        </article>
+      </div>
+    )}
     <h3 class="display" set:html={stepsHeading} />
     <ol class="how" style={`--cols:${steps.length}`}>{steps.map(step => <li set:html={step} />)}</ol>
     <div class="note read"><h3 class="display" style="margin-top:0" set:html={caution.h} /><p set:html={caution.p} /></div>
@@ -83,7 +102,12 @@ const l = learn[lang];
 
 <script>
   import { mountLearn } from '../learn/player';
-  document.querySelectorAll<HTMLElement>('[data-learn]').forEach(root => void mountLearn(root));
+  document.querySelectorAll<HTMLElement>('[data-learn]').forEach(root => {
+    void mountLearn(root);
+    root.querySelector('[data-switch-detailed]')?.addEventListener('click', () => {
+      root.querySelector<HTMLButtonElement>('[data-learn-mode="detailed"]')?.click();
+    });
+  });
 </script>
 
 <style>
@@ -148,6 +172,11 @@ const l = learn[lang];
   .learn-pause { margin-inline-start: auto; min-height: 44px; padding: 6px 14px; }
   .learn-pause:disabled { opacity: .45; color: var(--muted); cursor: default; }
   .learn-caution { margin-top: 2px; border-inline-start: 4px solid var(--hl); padding-inline-start: 10px; color: var(--muted); font-size: 15px; }
+  .deeper-link { justify-self: start; background: none; border: 0; color: var(--a); font: 700 14.5px var(--body); cursor: pointer; padding: 2px 0; text-decoration: underline; text-underline-offset: 3px; }
+  .deeper-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 18px 0 8px; }
+  .dp-card { background: var(--paper); border: 1.5px solid var(--rule); border-radius: 14px; padding: 14px 16px; font-size: 15px; line-height: 1.5; }
+  .dp-card :global(code) { font: 500 .86em var(--mono); background: var(--sheet); padding: 1px 5px; border-radius: 4px; }
+  @media (max-width: 860px) { .deeper-grid { grid-template-columns: 1fr; } }
   .learn-card[data-mode="simple"] .navrow { justify-content: flex-end; }
   [data-learn-previous][hidden] { display: none; }
 
