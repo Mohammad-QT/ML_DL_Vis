@@ -147,4 +147,49 @@ describe('initCodeTabs collapsible step boxes and multi-cell interactions', () =
     expect(badge.hidden).toBe(true);
     expect(sections.every(s => s.dataset.open === '0')).toBe(true);
   });
+
+  it('opens plot lightbox on click, populates PNG download link, and closes on Escape / backdrop / close button', () => {
+    const page = readPage('learn/3-classification/knn/');
+    document.body.replaceChildren(...page.body.childNodes);
+    initCodeTabs();
+
+    const wrap = document.querySelector<HTMLElement>('[data-code-wrap]')!;
+    const lb = wrap.querySelector<HTMLElement>('[data-plot-lb]')!;
+    const lbImg = lb.querySelector<HTMLImageElement>('[data-plot-lb-img]')!;
+    const lbDl = lb.querySelector<HTMLAnchorElement>('[data-plot-lb-dl]')!;
+    const lbClose = lb.querySelector<HTMLButtonElement>('[data-plot-lb-close]')!;
+    const plotsEl = wrap.querySelector<HTMLElement>('[data-cell-plots]')!;
+
+    expect(lb.hidden).toBe(true);
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'plot-thumb';
+    btn.dataset.plotOpen = '';
+    const img = document.createElement('img');
+    img.src = 'data:image/png;base64,AAAA';
+    img.alt = 'Cell 1 plot 1';
+    btn.append(img);
+    plotsEl.append(btn);
+    plotsEl.hidden = false;
+
+    btn.click();
+    expect(lb.hidden).toBe(false);
+    expect(lbImg.src).toBe('data:image/png;base64,AAAA');
+    expect(lbDl.getAttribute('href')).toBe('data:image/png;base64,AAAA');
+    expect(lbDl.download.endsWith('.png')).toBe(true);
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(lb.hidden).toBe(true);
+
+    img.click();
+    expect(lb.hidden).toBe(false);
+    lb.click();
+    expect(lb.hidden).toBe(true);
+
+    btn.click();
+    expect(lb.hidden).toBe(false);
+    lbClose.click();
+    expect(lb.hidden).toBe(true);
+  });
 });
