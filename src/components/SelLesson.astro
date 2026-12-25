@@ -121,8 +121,8 @@ const play = d.play;
     <div class="read">
       <h2 class="display">{t.code_h}</h2>
       <p class="muted">{extra === 'q-learning' ? extraText.qCode : pt.code_p}</p>
-      <CodeTab lang={lang} code={d.code} colabTry={d.colab_try} />
-      <CodeOptions lang={lang} current={key}></CodeOptions>
+      <CodeTab lang={lang} lessonKey={key} code={d.code} colabTry={d.colab_try} />
+      <CodeOptions lang={lang} current={key} secondary={key !== '8/cnn'}></CodeOptions>
     </div>
     <NextLesson lang={lang} current={key} />
     <div class="navrow"><button class="btn ghost" data-goto="2"><span class="arr">←</span> <span>{t.s3}</span></button></div>

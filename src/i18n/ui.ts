@@ -107,6 +107,21 @@ export const common = {
     exp_poly: 'Builds extra columns (x², x³, …) so a linear model can fit a curved line.',
     exp_seed: 'random_state fixes the random shuffle so you get the same result every run.',
     exp_boost: 'early_stopping_rounds stops adding trees once the test score stops improving.',
+    run_code: 'Run', stop_code: 'Stop', clear_out: 'Clear',
+    show_setup: 'Show setup', hide_setup: 'Hide setup',
+    download_py: 'Download .py',
+    py_boot: 'Starting Python in your browser (first run only)…',
+    py_pkgs: 'Loading {p}…',
+    py_running: 'Running…',
+    py_done: 'Done in {s}s',
+    py_stopped: 'Stopped.',
+    py_empty: 'Finished with no printed output.',
+    py_out_h: 'Output',
+    py_tf_note: 'This lesson uses TensorFlow, which needs a full Python runtime — run it in Colab or locally below.',
+    more_run_h: 'More ways to run (Colab / local)',
+    local_uvx: 'Or one command with uv (no manual install):',
+    code_edit_label: 'Editable Python code',
+    code_hint_keys: 'Ctrl+Enter to run',
   },
   ar: {
     brand: 'AI Visual', nav_course: 'الدورة', nav_pick: 'اختر خوارزمية', nav_compare: 'قارن',
@@ -172,6 +187,21 @@ export const common = {
     exp_poly: 'يضيف أعمدة جديدة (x², x³, …) حتى يتمكّن النموذج الخطي من رسم منحنى.',
     exp_seed: 'random_state يثبّت الترتيب العشوائي لتظهر نفس النتيجة في كل تشغيل.',
     exp_boost: 'early_stopping_rounds يوقف إضافة الأشجار عندما تتوقف درجة الاختبار عن التحسّن.',
+    run_code: 'شغّل الكود', stop_code: 'إيقاف', clear_out: 'مسح',
+    show_setup: 'إظهار التجهيز', hide_setup: 'إخفاء التجهيز',
+    download_py: 'تنزيل .py',
+    py_boot: 'جاري تشغيل Python في المتصفح (أول مرة فقط)…',
+    py_pkgs: 'جاري تحميل {p}…',
+    py_running: 'جاري التنفيذ…',
+    py_done: 'اكتمل في {s} ث',
+    py_stopped: 'تم الإيقاف.',
+    py_empty: 'انتهى التنفيذ بدون ناتج مطبوع.',
+    py_out_h: 'الناتج',
+    py_tf_note: 'هذا الدرس يستخدم TensorFlow ويحتاج بيئة Python كاملة — شغّله عبر Colab أو محليًا في الأسفل.',
+    more_run_h: 'طرق أخرى للتشغيل (Colab / محليًا)',
+    local_uvx: 'أو بأمر واحد عبر uv (بدون تثبيت يدوي):',
+    code_edit_label: 'كود Python قابل للتعديل',
+    code_hint_keys: 'Ctrl+Enter للتشغيل',
   },
 };
 
@@ -187,7 +217,7 @@ export const lesson = {
     predict_right: 'Right.', predict_wrong: 'Not this one.',
     beat_h: 'Beat the score',
     beat_p: 'The data and the split are fixed. Move the slider until the test score reaches the goal.',
-    code_p: 'This is the part of the notebook that trains the model. Open the full notebook to run it, change it, or download it. Nothing to install.',
+    code_p: 'Edit the code and press Run to execute it right here — or open the full notebook below.',
     colab: 'Open in Colab', compare_cta: 'See {m} next to another algorithm',
     next: 'Next: {m}', prev: 'Previous: {m}', route: 'Back to the route',
     progress: 'Classification · {n} of 7 done',
@@ -205,7 +235,7 @@ export const lesson = {
     predict_right: 'صحيح.', predict_wrong: 'ليست هذه.',
     beat_h: 'تجاوز الدرجة',
     beat_p: 'البيانات والتقسيم ثابتان. حرّك المنزلق حتى تصل درجة الاختبار إلى الهدف.',
-    code_p: 'هذا هو الجزء من الدفتر الذي يدرّب النموذج. افتح الدفتر كاملًا لتشغيله أو تعديله أو تنزيله. لا حاجة لتثبيت أي شيء.',
+    code_p: 'عدّل الكود واضغط «شغّل الكود» لتنفيذه هنا مباشرة — أو افتح الدفتر كاملًا بالأسفل.',
     colab: 'افتح في Colab', compare_cta: 'شاهد {m} بجانب خوارزمية أخرى',
     next: 'التالي: {m}', prev: 'السابق: {m}', route: 'العودة إلى المسار',
     progress: 'التصنيف · أنهيت {n} من 7',
@@ -222,14 +252,14 @@ export const prep = {
     kicker0: 'Part 0 · Start here', kicker1: 'Part 1 · Prepare the data · lesson {n} of 4',
     progress0: 'Start here', progress1: 'Prepare the data · {n} of 4',
     n_start: 'Start here', n_missing: 'Missing values', n_categories: 'Text categories', n_split: 'Train/test split', n_scaling: 'Feature scaling',
-    code_p: 'This is the core of the notebook. Open the full notebook to run it, change it, or download it. Nothing to install.',
+    code_p: 'Edit the code and press Run to execute it right here — or open the full notebook below.',
   },
   ar: {
     part0: 'ابدأ من هنا', part1: 'جهّز البيانات',
     kicker0: 'الجزء 0 · ابدأ من هنا', kicker1: 'الجزء 1 · جهّز البيانات · الدرس {n} من 4',
     progress0: 'ابدأ من هنا', progress1: 'جهّز البيانات · أنهيت {n} من 4',
     n_start: 'ابدأ من هنا', n_missing: 'القيم المفقودة', n_categories: 'الفئات النصية', n_split: 'تقسيم التدريب والاختبار', n_scaling: 'توحيد المقياس',
-    code_p: 'هذا هو جوهر الدفتر. افتح الدفتر كاملًا لتشغيله أو تعديله أو تنزيله. لا حاجة لتثبيت أي شيء.',
+    code_p: 'عدّل الكود واضغط «شغّل الكود» لتنفيذه هنا مباشرة — أو افتح الدفتر كاملًا بالأسفل.',
   },
 };
 
@@ -238,12 +268,12 @@ export const sel = {
   en: {
     part: 'Model selection', kicker: 'Part 10 · Model selection · lesson {n} of {total}', progress: 'Model selection · {n} of 4',
     n_cv: 'k-fold cross-validation', n_grid: 'Grid search', n_boost: 'XGBoost',
-    code_p: 'This is the core of the notebook. Open the full notebook to run it, change it, or download it. Nothing to install.',
+    code_p: 'Edit the code and press Run to execute it right here — or open the full notebook below.',
   },
   ar: {
     part: 'اختيار النموذج', kicker: 'الجزء 10 · اختيار النموذج · الدرس {n} من {total}', progress: 'اختيار النموذج · أنهيت {n} من 4',
     n_cv: 'التحقق المتقاطع k-fold', n_grid: 'البحث الشبكي', n_boost: 'XGBoost',
-    code_p: 'هذا هو جوهر الدفتر. افتح الدفتر كاملًا لتشغيله أو تعديله أو تنزيله. لا حاجة لتثبيت أي شيء.',
+    code_p: 'عدّل الكود واضغط «شغّل الكود» لتنفيذه هنا مباشرة — أو افتح الدفتر كاملًا بالأسفل.',
   },
 };
 
@@ -251,19 +281,19 @@ export const cluster = {
   en: {
     part: 'Clustering', kicker: 'Part 4 · Clustering · lesson {n} of {total}',
     n_kmeans: 'K-Means', n_hierarchical: 'Hierarchical clustering',
-    code_p: 'Run this on the example points, or open the notebook to see the plots and change the settings.',
+    code_p: 'Edit the code and press Run to execute it right here, or open the full notebook below for more plots.',
   },
   ar: {
     part: 'التجميع', kicker: 'الجزء 4 · التجميع · الدرس {n} من {total}',
     n_kmeans: 'كي-مينز', n_hierarchical: 'التجميع الهرمي',
-    code_p: 'شغّل الكود على نقاط المثال، أو افتح الدفتر لترى الرسوم وتغيّر الإعدادات.',
+    code_p: 'عدّل الكود واضغط «شغّل الكود» لتنفيذه هنا مباشرة، أو افتح الدفتر كاملًا لمزيد من الرسوم.',
   },
 } as const;
 
 export const rules = {
   en: {
     part: 'Association rules', kicker: 'Part 5 · Association rules · lesson {n} of 2',
-    n_apriori: 'Apriori', n_eclat: 'Eclat', code_p: 'Run the example, or open the notebook to mine and plot rules from 500 baskets.',
+    n_apriori: 'Apriori', n_eclat: 'Eclat', code_p: 'Edit the code and press Run to execute it right here, or open the full notebook below to explore 500 baskets.',
     presets: 'Basket presets', breakfast: 'Breakfast shop', pasta_night: 'Pasta night', random: 'Random',
     min_support: 'Minimum support', min_confidence: 'Minimum confidence', baskets: 'Baskets', items: 'Basket items',
     edit_basket: 'Edit basket {id}', empty_basket: 'Empty',
@@ -279,7 +309,7 @@ export const rules = {
   },
   ar: {
     part: 'قواعد الارتباط', kicker: 'الجزء 5 · قواعد الارتباط · الدرس {n} من 2',
-    n_apriori: 'أبريوري', n_eclat: 'إكلات', code_p: 'شغّل المثال أو افتح الدفتر لاستخراج القواعد من 500 سلّة ورسمها.',
+    n_apriori: 'أبريوري', n_eclat: 'إكلات', code_p: 'عدّل الكود واضغط «شغّل الكود» لتنفيذه هنا مباشرة، أو افتح الدفتر كاملًا لاستكشاف 500 سلّة.',
     presets: 'مجموعات السلال الجاهزة', breakfast: 'متجر الإفطار', pasta_night: 'ليلة المعكرونة', random: 'عشوائي',
     min_support: 'الحد الأدنى للدعم', min_confidence: 'الحد الأدنى للثقة', baskets: 'السلال', items: 'عناصر السلّة',
     edit_basket: 'تعديل السلّة {id}', empty_basket: 'فارغة',
@@ -299,12 +329,12 @@ export const nlp = {
   en: {
     part: 'Natural language processing', kicker: 'Part 7 · Natural language processing · lesson {n} of 2',
     'n_bag-of-words': 'Bag of words', n_sentiment: 'Sentiment classifier',
-    code_p: 'Run this on the café reviews. Open the notebook for test scores and plots.',
+    code_p: 'Edit the code and press Run to execute it right here on the café reviews, or open the full notebook below.',
   },
   ar: {
     part: 'معالجة اللغة الطبيعية', kicker: 'الجزء 7 · معالجة اللغة الطبيعية · الدرس {n} من 2',
     'n_bag-of-words': 'حقيبة الكلمات', n_sentiment: 'مصنّف المشاعر',
-    code_p: 'شغّل الكود على مراجعات المقهى. افتح الدفتر لترى نتائج الاختبار والرسوم.',
+    code_p: 'عدّل الكود واضغط «شغّل الكود» لتنفيذه هنا مباشرة على مراجعات المقهى، أو افتح الدفتر كاملًا بالأسفل.',
   },
 } as const;
 

@@ -1,16 +1,21 @@
 ---
-// Reusable Code block with Copy, Play-tab live sync badge, Explain-lines toggle, Colab-try hints, and Arabic Colab guide.
+// Reusable editable Code tab: one-click in-browser Pyodide runner, Play-tab live sync,
+// Explain-lines toggle, setup viewer, Download .py, Colab-try hints, and Arabic guide.
 import { common, type Lang } from '../i18n/ui';
+import { getPyPreset } from '../pyrunner/presets';
+import { highlightPython } from '../codeSync';
 
 interface Props {
   lang: Lang;
+  lessonKey: string;
   code: string;
   colabTry?: string[];
 }
-const { lang, code, colabTry = [] } = Astro.props;
+const { lang, lessonKey, code, colabTry = [] } = Astro.props;
 const c = common[lang];
-const hl = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;')
-  .replace(/\b(from|import)\b|\b\d+(?:\.\d+)?\b/g, (m, kw) => `<span class="${kw ? 'k' : 'n'}">${m}</span>`);
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const preset = getPyPreset(lessonKey);
+const hasSetup = Boolean(preset.prelude.trim());
 
 const explanations: Array<{ token: string; text: string }> = [];
 if (/\bfrom\b|\bimport\b/.test(code)) explanations.push({ token: 'from / import', text: c.exp_import });
@@ -31,38 +36,96 @@ const arSteps = [
   '6. Visualise — رسم الخط الفاصل أو المنحنى لترى قرار النموذج بصريًا.',
 ];
 ---
-<div data-code-wrap data-copied={c.copied}>
-<div class="codebar">
-  <span class="sync-pill" data-sync-badge hidden>● {c.synced_badge}</span>
-  <button class="chip" data-sync-reset hidden>{c.sync_reset}</button>
-  <span class="cb-sp"></span>
-  {explanations.length > 0 && (
-    <button class="chip" data-explain-code data-show-label={c.explain_code} data-hide-label={c.explain_hide}>{c.explain_code}</button>
+<div
+  data-code-wrap
+  data-lesson-key={lessonKey}
+  data-base={base}
+  data-copied={c.copied}
+  data-py-boot={c.py_boot}
+  data-py-pkgs={c.py_pkgs}
+  data-py-running={c.py_running}
+  data-py-done={c.py_done}
+  data-py-stopped={c.py_stopped}
+  data-py-empty={c.py_empty}
+  data-py-hint={c.code_hint_keys}
+>
+  <div class="codebar">
+    {!preset.unsupported ? (
+      <>
+        <button type="button" class="btn hl small" data-run-py>
+          <span aria-hidden="true">▶</span> <span>{c.run_code}</span>
+        </button>
+        <button type="button" class="btn ghost small" data-stop-py hidden>
+          <span aria-hidden="true">■</span> <span>{c.stop_code}</span>
+        </button>
+        <span class="py-status" data-py-status>{c.code_hint_keys}</span>
+      </>
+    ) : (
+      <div class="py-unsupported" data-py-unsupported>{c.py_tf_note}</div>
+    )}
+    <span class="cb-sp"></span>
+    <span class="sync-pill" data-sync-badge hidden>● {c.synced_badge}</span>
+    <button type="button" class="chip" data-sync-reset hidden>{c.sync_reset}</button>
+    {hasSetup && (
+      <button type="button" class="chip" data-toggle-setup data-show-label={c.show_setup} data-hide-label={c.hide_setup}>{c.show_setup}</button>
+    )}
+    {explanations.length > 0 && (
+      <button type="button" class="chip" data-explain-code data-show-label={c.explain_code} data-hide-label={c.explain_hide}>{c.explain_code}</button>
+    )}
+    <button type="button" class="chip" data-copy-code>{c.copy_code}</button>
+    <button type="button" class="chip" data-download-py>{c.download_py}</button>
+  </div>
+
+  {hasSetup && (
+    <pre class="setup-pre" data-setup-box hidden>{preset.prelude}</pre>
   )}
-  <button class="chip" data-copy-code>{c.copy_code}</button>
-</div>
-<pre data-code-pre data-raw-code={code} set:html={hl(code)} />
-{explanations.length > 0 && (
-  <div class="explain-box" data-explain-box hidden>
-    <ul>
-      {explanations.map(e => (
-        <li><code>{e.token}</code> — {e.text}</li>
-      ))}
-    </ul>
+
+  <div class="code-editor" dir="ltr">
+    <pre class="code-hl" aria-hidden="true" data-code-pre data-raw-code={code} set:html={highlightPython(code) + (code.endsWith('\n') ? ' ' : '\n')} />
+    <textarea
+      class="code-ta"
+      data-code-ta
+      spellcheck="false"
+      autocomplete="off"
+      autocorrect="off"
+      autocapitalize="off"
+      aria-label={c.code_edit_label}
+    >{code}</textarea>
   </div>
-)}
-{colabTry.length > 0 && (
-  <div class="colab-try">
-    <span class="label">{c.colab_try_h}</span>
-    <ul>{colabTry.map(t => <li>{t}</li>)}</ul>
+
+  <div class="py-out" data-py-out hidden aria-live="polite">
+    <div class="py-out-bar">
+      <span class="label">{c.py_out_h}</span>
+      <span class="py-time mono" data-py-time></span>
+      <span class="cb-sp"></span>
+      <button type="button" class="chip" data-py-clear>{c.clear_out}</button>
+    </div>
+    <pre class="py-stdout" data-py-stdout hidden></pre>
+    <div class="py-plots" data-py-plots hidden></div>
+    <pre class="py-stderr" data-py-stderr hidden></pre>
   </div>
-)}
-{lang === 'ar' && (
-  <div class="ar-guide">
-    <span class="label" set:html={c.ar_colab_h} />
-    <ul>{arSteps.map(s => <li>{s}</li>)}</ul>
-  </div>
-)}
+
+  {explanations.length > 0 && (
+    <div class="explain-box" data-explain-box hidden>
+      <ul>
+        {explanations.map(e => (
+          <li><code>{e.token}</code> — {e.text}</li>
+        ))}
+      </ul>
+    </div>
+  )}
+  {colabTry.length > 0 && (
+    <div class="colab-try">
+      <span class="label">{c.colab_try_h}</span>
+      <ul>{colabTry.map(t => <li>{t}</li>)}</ul>
+    </div>
+  )}
+  {lang === 'ar' && (
+    <div class="ar-guide">
+      <span class="label" set:html={c.ar_colab_h} />
+      <ul>{arSteps.map(s => <li>{s}</li>)}</ul>
+    </div>
+  )}
 </div>
 
 <script>
@@ -72,12 +135,57 @@ const arSteps = [
 
 <style>
   .codebar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 14px 0 8px; }
-  .codebar[hidden] { display: none; }
-  .cb-sp { flex: 1; }
+  .cb-sp { flex: 1; min-width: 8px; }
+  .py-status { font: 500 12.5px var(--mono); color: var(--muted); }
+  :global(html[dir="rtl"]) .py-status { font-family: var(--body); }
+  .py-unsupported { width: 100%; background: color-mix(in srgb, var(--hl) 18%, var(--paper)); border-inline-start: 4px solid var(--hl); border-radius: 10px; padding: 8px 12px; font-size: 14.5px; }
   .sync-pill { font: 600 12.5px var(--mono); color: var(--ok); background: rgba(15, 122, 78, .14); padding: 4px 10px; border-radius: 99px; }
-  .sync-pill[hidden], button[hidden] { display: none; }
+  .sync-pill[hidden], button[hidden], .setup-pre[hidden], .py-out[hidden], .py-stdout[hidden], .py-stderr[hidden], .py-plots[hidden], .explain-box[hidden] { display: none; }
+
+  .setup-pre { margin-bottom: 8px; font-size: 13px; opacity: .88; border: 1.5px dashed var(--rule); }
+
+  .code-editor { position: relative; border-radius: 14px; background: var(--code-bg); border: 1.5px solid var(--rule); overflow: hidden; }
+  .code-editor:focus-within { outline: 3px solid var(--a); outline-offset: 2px; }
+  .code-hl, .code-ta {
+    margin: 0;
+    padding: 16px 18px;
+    font: 14px/1.6 var(--mono);
+    tab-size: 4;
+    white-space: pre;
+    word-wrap: normal;
+    border: 0;
+    border-radius: 0;
+    width: 100%;
+    min-height: 96px;
+    box-sizing: border-box;
+    direction: ltr;
+    text-align: left;
+  }
+  .code-hl { pointer-events: none; background: transparent; color: var(--code-ink); overflow: hidden; }
+  .code-hl :global(.s) { color: #9ee09e; }
+  .code-ta {
+    position: absolute;
+    inset: 0;
+    resize: none;
+    background: transparent;
+    color: transparent;
+    caret-color: var(--hl);
+    overflow-x: auto;
+    overflow-y: hidden;
+    outline: none;
+  }
+  .code-ta::selection { background: rgba(125, 156, 255, .32); color: transparent; }
+
+  .py-out { margin-top: 12px; border: 1.5px solid var(--rule); border-radius: 14px; background: var(--paper); padding: 10px 14px 14px; }
+  .py-out-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .py-out-bar .label { margin: 0; }
+  .py-time { font-size: 12.5px; color: var(--muted); }
+  .py-stdout { margin: 0; font-size: 13.5px; background: var(--code-bg); color: var(--code-ink); padding: 12px 14px; border-radius: 10px; max-height: 300px; overflow: auto; white-space: pre; }
+  .py-stderr { margin: 8px 0 0; font-size: 13px; background: color-mix(in srgb, var(--bad) 12%, var(--code-bg)); color: #ff9eb0; border: 1px solid var(--bad); padding: 12px 14px; border-radius: 10px; max-height: 280px; overflow: auto; white-space: pre-wrap; }
+  .py-plots { display: grid; gap: 10px; margin-top: 10px; }
+  .py-plots :global(img) { width: 100%; max-width: 580px; height: auto; border-radius: 10px; border: 1px solid var(--rule); background: var(--sheet); }
+
   .explain-box, .colab-try, .ar-guide { margin-top: 12px; background: var(--paper); border-radius: 14px; padding: 12px 16px; font-size: 14.5px; line-height: 1.5; }
-  .explain-box[hidden] { display: none; }
   .explain-box ul, .colab-try ul, .ar-guide ul { list-style: disc; padding-inline-start: 20px; display: grid; gap: 6px; margin-top: 6px; }
   .ar-guide { border-inline-start: 4px solid var(--a); }
 </style>
