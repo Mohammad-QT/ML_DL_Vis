@@ -2,8 +2,11 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import vm from 'node:vm';
+import { readdirSync } from 'node:fs';
+import { parse } from 'yaml';
 import { afterEach, describe, expect, inject, it } from 'vitest';
 import { swSource } from '../integrations/pwa.mjs';
+import { initCheckSteppers } from './checkStepper';
 import { initGlossaryDrawer } from './glossaryDrawer';
 
 const siteDir = inject('siteDir');
@@ -113,5 +116,76 @@ describe('PWA service worker generator & Pyodide worker syntax', () => {
   it('parses public/pyodide-worker.js cleanly as classic JS', () => {
     const src = readFileSync(join(process.cwd(), 'public', 'pyodide-worker.js'), 'utf8');
     expect(() => new vm.Script(src, { filename: 'pyodide-worker.js' })).not.toThrow();
+  });
+});
+
+describe('Check stepper, shuffled quizzes, length balance, and Goal Reached UX', () => {
+  it.each(['en', 'ar'] as const)('steps one check item at a time with progress bar and marks dot done (%s)', lang => {
+    const prefix = lang === 'ar' ? 'ar/' : '';
+    const page = readPage(`${prefix}learn/3-classification/knn/`);
+    document.body.replaceChildren(...page.body.childNodes);
+    initCheckSteppers();
+
+    const stepper = document.querySelector<HTMLElement>('[data-check-stepper]')!;
+    const slides = [...stepper.querySelectorAll<HTMLElement>('[data-chk-slide]')];
+    const dots = [...stepper.querySelectorAll<HTMLButtonElement>('[data-chk-dot]')];
+    const fill = stepper.querySelector<HTMLElement>('[data-chk-fill]')!;
+    const prev = stepper.querySelector<HTMLButtonElement>('[data-chk-prev]')!;
+    const next = stepper.querySelector<HTMLButtonElement>('[data-chk-next]')!;
+
+    expect(slides.length).toBeGreaterThanOrEqual(3);
+    expect(dots).toHaveLength(slides.length);
+    expect(slides.map(s => !s.hidden)).toEqual(slides.map((_, i) => i === 0));
+    expect(prev.disabled).toBe(true);
+    expect(fill.style.width).toBe(`${Math.round((1 / slides.length) * 100)}%`);
+
+    // Answer button order preserved by data-ans indices even after shuffle
+    const qz = slides[0].querySelector<HTMLElement>('.qz')!;
+    const ansBtns = [...qz.querySelectorAll<HTMLButtonElement>('.ans')];
+    expect(ansBtns.map(b => Number(b.dataset.ans)).sort()).toEqual(ansBtns.map((_, i) => i));
+    ansBtns[0].click();
+    expect(dots[0].classList.contains('done')).toBe(true);
+
+    // Step forward and back
+    next.click();
+    expect(slides.map(s => !s.hidden)).toEqual(slides.map((_, i) => i === 1));
+    expect(prev.disabled).toBe(false);
+    expect(fill.style.width).toBe(`${Math.round((2 / slides.length) * 100)}%`);
+
+    prev.click();
+    expect(slides[0].hidden).toBe(false);
+    expect(prev.disabled).toBe(true);
+  });
+
+  it('ships clear Goal Reached bar & banner on Beat-the-score boards without add-point hintbar', () => {
+    for (const p of ['learn/2-regression/polynomial/', 'learn/3-classification/knn/']) {
+      const page = readPage(p);
+      const goalBox = page.querySelector('[data-role="goalbox"]')!;
+      expect(goalBox, `${p} goalbox`).toBeTruthy();
+      expect(goalBox.querySelector('[data-role="goalbar"]'), `${p} goalbar`).toBeTruthy();
+      const boardWrap = goalBox.closest('[data-board], [data-regboard]')!;
+      expect(boardWrap.querySelector('[data-role="winbanner"]'), `${p} winbanner`).toBeTruthy();
+      expect(boardWrap.querySelector('[data-role="hintbar"]'), `${p} no hintbar`).toBeNull();
+    }
+  });
+
+  it('has zero strongly length-biased English quiz questions', () => {
+    const cols = readdirSync('src/content', { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name);
+    const biased: string[] = [];
+    for (const col of cols) {
+      for (const f of readdirSync(join('src/content', col, 'en')).filter(x => x.endsWith('.mdx'))) {
+        const raw = readFileSync(join('src/content', col, 'en', f), 'utf8').replace(/^\uFEFF/, '');
+        const d = parse(raw.split('---', 3)[1]);
+        (d.quiz ?? []).forEach((q: { a: string[]; correct: number }, qi: number) => {
+          const lens = q.a.map(s => s.length);
+          const clen = lens[q.correct];
+          const maxWrong = Math.max(...lens.filter((_, i) => i !== q.correct));
+          if (clen > maxWrong * 1.35 && clen - maxWrong >= 15) {
+            biased.push(`${col}/${f} Q${qi} (${clen} vs ${maxWrong})`);
+          }
+        });
+      }
+    }
+    expect(biased).toEqual([]);
   });
 });

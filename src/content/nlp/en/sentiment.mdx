@@ -13,20 +13,20 @@ steps:
   - Measure accuracy on the held-out reviews. The confusion matrix shows which mistakes the model makes.
 quick:
   steps:
-    - "<b>Split</b> reviews first; build vocab from train only"
-    - "Tally words per class and add <b>+1 smoothing</b>"
-    - "Combine word scores to <b>predict</b> a new review"
-    - "Check held-out accuracy and the <b>confusion matrix</b>"
-  caution: "Single-word counts miss negation like “not good”."
+    - <b>Split</b> reviews first; build vocab from train only
+    - Tally words per class and add <b>+1 smoothing</b>
+    - Combine word scores to <b>predict</b> a new review
+    - Check held-out accuracy and the <b>confusion matrix</b>
+  caution: Single-word counts miss negation like “not good”.
   scene: sentiment
   words:
-    split: "Split & vocab"
-    tally: "Tally + Laplace"
-    predict: "Score a review"
-    eval: "Evaluate"
-    liked: "Liked"
-    disliked: "Disliked"
-    vocab: "Train vocabulary"
+    split: Split & vocab
+    tally: Tally + Laplace
+    predict: Score a review
+    eval: Evaluate
+    liked: Liked
+    disliked: Disliked
+    vocab: Train vocabulary
 caution:
   h: A strong prediction can still be wrong
   p: “Not good” still contains “good”. The model sees each word separately. These reviews are fictional; the test score does not tell you how the model will do on real café reviews.
@@ -51,9 +51,9 @@ ui:
 quiz:
   - q: Why add 1 to every word tally in each class?
     a:
-      - To make all reviews the same length.
-      - To make the classes equally frequent.
-      - To give a word a nonzero chance even if that class never used it.
+      - To give every review the exact same length.
+      - To keep both classes equally common overall.
+      - To prevent zero chance for an unseen word.
     correct: 2
     right: Laplace smoothing avoids a zero probability for a vocabulary word.
     wrong: Think about what would happen if a class had never used a word.

@@ -64,9 +64,9 @@ quiz:
     wrong: Not quite. A boosted tree does not predict the class. It predicts the <mark>errors</mark> left by the trees before it.
   - q: Train score is 100% and test score has been falling for ten rounds. What should you do?
     a:
-      - Add more rounds
-      - Stop earlier, or use a lower learning rate or shallower trees
-      - Remove the test set
+      - Add many more boosting rounds
+      - Stop earlier with smaller steps
+      - Remove the validation test split
     correct: 1
     right: Right. That is overfitting. Early stopping picks the round where the test score was best.
     wrong: Not this one. More rounds would overfit further. Stop earlier, or make the model gentler.

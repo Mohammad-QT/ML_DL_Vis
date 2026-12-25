@@ -1,4 +1,4 @@
-// Classic Web Worker running Pyodide (v0.27.5) for one-click Python execution in AI Visual.
+// Classic Web Worker running Pyodide (v0.27.5) with a persistent notebook session across cells.
 /* global importScripts, loadPyodide */
 const PYODIDE_BASE = 'https://cdn.jsdelivr.net/pyodide/v0.27.5/full/';
 const RAW_DATASET_PREFIX = 'https://raw.githubusercontent.com/Mohammad-QT/ML_DL_Vis/main/datasets/';
@@ -113,6 +113,7 @@ async function ensurePyodide() {
   importScripts(PYODIDE_BASE + 'pyodide.js');
   pyodide = await loadPyodide({ indexURL: PYODIDE_BASE });
   try { pyodide.FS.mkdir('/data'); } catch { /* exists */ }
+  await pyodide.runPythonAsync('_mlv_ns = {"__name__": "__main__"}');
   return pyodide;
 }
 
@@ -168,28 +169,61 @@ async function ensurePackages(pkgs) {
 
 self.onmessage = async (event) => {
   const msg = event.data;
-  if (!msg || msg.type !== 'run') return;
+  if (!msg) return;
+
+  if (msg.type === 'reset') {
+    if (pyodide) {
+      try {
+        await pyodide.runPythonAsync('_mlv_ns = {"__name__": "__main__"}');
+      } catch { /* ignore */ }
+    }
+    return;
+  }
+
+  if (msg.type !== 'run') return;
   const started = Date.now();
   try {
     await ensurePyodide();
-    await ensureDatasets(msg.datasets, msg.code, msg.baseUrl);
-    const pkgNote = await ensurePackages(msg.packages);
+    const rawCode = String(msg.code || '');
+    const magicNotes = [];
+    const needMlxtend = /^%pip\s+install.*\bmlxtend\b/m.test(rawCode);
+    const cleanedCode = rawCode
+      .split(/\r?\n/)
+      .map(line => {
+        const trimmed = line.trim();
+        if (trimmed.startsWith('%') || trimmed.startsWith('!')) {
+          if (/^%pip\s+install.*\bmlxtend\b/.test(trimmed)) magicNotes.push('✓ mlxtend ready in browser\n');
+          return '';
+        }
+        return line;
+      })
+      .join('\n');
+
+    await ensureDatasets(msg.datasets, cleanedCode, msg.baseUrl);
+    const reqPkgs = new Set(msg.packages || []);
+    if (needMlxtend) reqPkgs.add('mlxtend');
+    const pkgNote = await ensurePackages([...reqPkgs]);
 
     self.postMessage({ type: 'status', phase: 'running' });
 
     pyodide.globals.set('_mlv_prelude', msg.prelude || '');
-    pyodide.globals.set('_mlv_code', msg.code || '');
+    pyodide.globals.set('_mlv_code', cleanedCode);
     pyodide.globals.set('_mlv_epilogue', msg.epilogue || '');
     pyodide.globals.set('_mlv_theme', msg.theme === 'dark' ? 'dark' : 'light');
     pyodide.globals.set('_mlv_prefix', RAW_DATASET_PREFIX);
-    pyodide.globals.set('_mlv_pkgs', msg.packages || []);
+    pyodide.globals.set('_mlv_pkgs', [...reqPkgs]);
+    pyodide.globals.set('_mlv_reset', Boolean(msg.resetSession));
 
     const raw = await pyodide.runPythonAsync(`
 import ast, base64, contextlib, io, json, sys, traceback
 
 _mlv_pkg_set = set(_mlv_pkgs.to_py()) if hasattr(_mlv_pkgs, "to_py") else set(_mlv_pkgs)
+if _mlv_reset or "_mlv_ns" not in globals():
+    _mlv_ns = {"__name__": "__main__"}
+
 _stdout = io.StringIO()
 _stderr = io.StringIO()
+_html = ""
 _plots = []
 _error = None
 
@@ -214,6 +248,16 @@ def _patch_io():
                 return _orig_lt(fp, *a, **kw)
             _wrapped_lt._mlv_patched = True
             _np.loadtxt = _wrapped_lt
+    import urllib.request as _ureq
+    if not getattr(_ureq.urlopen, "_mlv_patched", False):
+        _orig_open = _ureq.urlopen
+        def _wrapped_open(url, *a, **kw):
+            u = getattr(url, "full_url", url)
+            if isinstance(u, str) and u.startswith(_mlv_prefix):
+                return open("/data/" + u[len(_mlv_prefix):], "rb")
+            return _orig_open(url, *a, **kw)
+        _wrapped_open._mlv_patched = True
+        _ureq.urlopen = _wrapped_open
 
 def _style_mpl():
     if "matplotlib" not in _mlv_pkg_set and "matplotlib" not in sys.modules:
@@ -252,32 +296,37 @@ def _style_mpl():
 _patch_io()
 _style_mpl()
 
-_ns = {"__name__": "__main__"}
 with contextlib.redirect_stdout(_stdout), contextlib.redirect_stderr(_stderr):
     try:
         if _mlv_prelude.strip():
-            exec(compile(_mlv_prelude, "<setup>", "exec"), _ns)
+            exec(compile(_mlv_prelude, "<setup>", "exec"), _mlv_ns)
             _patch_io()
             _style_mpl()
-        _tree = ast.parse(_mlv_code, "<lesson>")
-        if _tree.body and isinstance(_tree.body[-1], ast.Expr):
-            _expr = ast.Expression(_tree.body.pop().value)
-            exec(compile(_tree, "<lesson>", "exec"), _ns)
-            _patch_io()
-            _style_mpl()
-            _val = eval(compile(_expr, "<lesson>", "eval"), _ns)
-            if _val is not None:
-                if hasattr(_val, "to_string") and "pandas" in sys.modules:
-                    print(_val.to_string())
-                else:
-                    print(repr(_val))
-        else:
-            exec(compile(_tree, "<lesson>", "exec"), _ns)
+        if _mlv_code.strip():
+            _tree = ast.parse(_mlv_code, "<cell>")
+            if _tree.body and isinstance(_tree.body[-1], ast.Expr):
+                _expr = ast.Expression(_tree.body.pop().value)
+                exec(compile(_tree, "<cell>", "exec"), _mlv_ns)
+                _patch_io()
+                _style_mpl()
+                _val = eval(compile(_expr, "<cell>", "eval"), _mlv_ns)
+                if _val is not None:
+                    if hasattr(_val, "_repr_html_"):
+                        try:
+                            _html = _val._repr_html_() or ""
+                        except Exception:
+                            print(repr(_val))
+                    elif hasattr(_val, "to_string") and "pandas" in sys.modules:
+                        print(_val.to_string())
+                    else:
+                        print(repr(_val))
+            else:
+                exec(compile(_tree, "<cell>", "exec"), _mlv_ns)
         _patch_io()
         _style_mpl()
         if _mlv_epilogue.strip():
             try:
-                exec(compile(_mlv_epilogue, "<plot>", "exec"), _ns)
+                exec(compile(_mlv_epilogue, "<plot>", "exec"), _mlv_ns)
             except Exception:
                 pass
         if "matplotlib.pyplot" in sys.modules:
@@ -293,6 +342,7 @@ with contextlib.redirect_stdout(_stdout), contextlib.redirect_stderr(_stderr):
 
 json.dumps({
     "stdout": _stdout.getvalue(),
+    "html": _html,
     "stderr": _stderr.getvalue(),
     "plots": _plots,
     "error": _error,
@@ -302,7 +352,8 @@ json.dumps({
     self.postMessage({
       type: 'result',
       id: msg.id,
-      stdout: (pkgNote || '') + (parsed.stdout || ''),
+      stdout: (pkgNote || '') + magicNotes.join('') + (parsed.stdout || ''),
+      html: parsed.html || '',
       stderr: parsed.stderr || '',
       plots: parsed.plots || [],
       error: parsed.error || null,
@@ -313,6 +364,7 @@ json.dumps({
       type: 'result',
       id: msg.id,
       stdout: '',
+      html: '',
       stderr: '',
       plots: [],
       error: err instanceof Error ? err.message : String(err),

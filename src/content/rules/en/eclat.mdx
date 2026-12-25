@@ -42,9 +42,9 @@ quiz:
     wrong: Keep the IDs shared by the lists, not all the IDs from either list.
   - q: Why can Eclat be faster than Apriori?
     a:
-      - It lowers the support threshold
-      - It uses only the first few baskets
-      - It reuses ID lists instead of scanning all baskets for each new level
+      - It lowers the required minimum support
+      - It reads only the first few input baskets
+      - It reuses ID lists instead of rescanning
     correct: 2
     right: Yes. After Eclat builds the ID lists, it can count support by intersecting them.
     wrong: Eclat uses the same baskets and threshold. The difference is how it counts support.

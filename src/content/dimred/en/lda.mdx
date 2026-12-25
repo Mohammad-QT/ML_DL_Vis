@@ -55,9 +55,9 @@ quiz:
     wrong: LDA looks at the class centres and the spread within each class.
   - q: What can happen if you swap some labels but leave the points where they are?
     a:
-      - Both axes must rotate
-      - The LDA axis can change while the PCA axis stays the same
-      - Only the PCA axis can change
+      - Both axes must rotate to match the labels
+      - Only the LDA axis can shift for new labels
+      - Only the PCA axis can shift for new labels
     correct: 1
     right: LDA uses labels. PCA only uses the positions of the points.
     wrong: Ask which method can see the labels you changed.

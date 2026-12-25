@@ -52,9 +52,9 @@ play:
 quiz:
   - q: What is “naive” about Naive Bayes?
     a:
-      - It treats the features as if they do not affect each other
-      - It ignores the training data
-      - It only works with two points
+      - It assumes features act independently
+      - It ignores all the training examples
+      - It can handle only two input points
     correct: 0
     right: Right. It assumes each feature gives independent evidence. That is rarely true, but it keeps the maths simple and fast.
     wrong: "Not quite. Look at step 3: it multiplies the chances of each feature as if they were unrelated."

@@ -62,9 +62,9 @@ beat:
 quiz:
   - q: Why does averaging many trees help?
     a:
-      - Each tree overfits in a different way, so the mistakes partly cancel out
-      - Each tree is perfect, so the average is perfect
-      - It makes the curve a straight line
+      - Trees overfit differently, so errors cancel out
+      - Each tree is accurate, so their average is exact
+      - Averaging always flattens trees into a line
     correct: 0
     right: Right. Every tree sees a different bootstrap sample and makes different mistakes. Averaging them cancels much of the noise.
     wrong: Not quite. Single trees are noisy. Averaging many different ones smooths out their individual mistakes.

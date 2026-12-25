@@ -62,9 +62,9 @@ beat:
 quiz:
   - q: Is polynomial regression a linear model?
     a:
-      - "Yes: it is linear in the weights, because x², x³ are just new input columns"
-      - "No: curves cannot come from a linear model"
-      - Only at degree 1
+      - "Yes: it is linear in the learned weights"
+      - "No: curved fits cannot be linear models"
+      - Only when the chosen degree equals 1
     correct: 0
     right: Right. The curve is bent in x, but the model is still a weighted sum of columns, so least squares still solves it in one step.
     wrong: Not quite. The weights only multiply columns and add up, so it is linear in the weights even though the curve bends.
@@ -74,9 +74,9 @@ quiz:
       - Even at degree 5, the prediction is just a weighted sum of x, x², …, x⁵.
   - q: Train R² climbs to 0.99 at degree 10, while test R² drops sharply. What happened?
     a:
-      - "Overfitting: the curve is swinging between training points to hit noise"
-      - "Underfitting: you need an even higher degree"
-      - The test set needs fewer points
+      - "Overfitting: chasing noise between points"
+      - "Underfitting: needing a higher degree curve"
+      - "Test split error: needing far fewer points"
     correct: 0
     right: Right. Lower the degree until test R² peaks.
     wrong: Not quite. A wide gap between high train R² and low test R² means overfitting.

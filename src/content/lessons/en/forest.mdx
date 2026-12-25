@@ -58,9 +58,9 @@ play:
 quiz:
   - q: Why does a forest usually beat one deep tree?
     a:
-      - It grows one much bigger tree
-      - It does not need any training data
-      - Each tree is a little different, and averaging their votes cancels single-tree mistakes
+      - It grows one much deeper tree on all features
+      - It skips training data and guesses by average
+      - Averaging varied trees cancels single-tree errors
     correct: 2
     right: Right. A single deep tree memorises noise. Many different trees make different mistakes, and the vote <mark>averages them away</mark>.
     wrong: "Not quite. The trick is variety: every tree sees different rows, so their errors differ and the vote cancels them."

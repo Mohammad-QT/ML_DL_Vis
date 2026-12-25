@@ -59,9 +59,9 @@ play:
 quiz:
   - q: You raise the max depth from 2 to 12 on noisy data. What usually happens?
     a:
-      - Train and test scores both always go up
-      - Train score goes up, but test score stops improving or drops
-      - Both scores go down
+      - Train and test scores both keep climbing
+      - Train rises while test flattens or drops
+      - Train and test scores both drop sharply
     correct: 1
     right: Right. A deeper tree fits the training points better, but past a point it only learns the noise. That is <mark>overfitting</mark>.
     wrong: Not quite. Go to Play, raise the depth and compare the Train and Test numbers.

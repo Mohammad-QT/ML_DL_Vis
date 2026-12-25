@@ -40,9 +40,9 @@ ui: {}
 quiz:
   - q: Bread and milk fail minimum support as a pair. What can Apriori skip?
     a:
-      - Every candidate containing both bread and milk
-      - All candidates containing milk
-      - Only the pair itself
+      - Every candidate containing bread and milk
+      - Every candidate containing milk on its own
+      - Only the exact pair of bread and milk itself
     correct: 0
     right: Yes. A larger group cannot appear in more baskets than a subset of that group.
     wrong: Any basket with the larger group must already contain the pair.

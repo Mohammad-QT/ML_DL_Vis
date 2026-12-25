@@ -68,9 +68,9 @@ quiz:
     wrong: Not quite. Each fold gets its own model, so with k = 5 you train 5 models. Step through the folds on the Play tab to see it.
   - q: Your five fold scores are 70, 74, 88, 91 and 72. What does the wide spread tell you?
     a:
-      - The score depends a lot on which points are held out
-      - The model is perfect
-      - The folds were too large
+      - Results depend heavily on the split
+      - The model has learned every pattern
+      - Each validation fold was far too big
     correct: 0
     right: Right. When the folds disagree, a <mark>single split</mark> could easily have shown you 70 or 91. The mean is the safer number.
     wrong: Not this one. A wide spread means the score swings with the choice of test points. That is exactly what one lucky split hides.

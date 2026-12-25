@@ -14,17 +14,17 @@ steps:
   - Predict a new point by reading the line at its x.
 quick:
   steps:
-    - "Measure each point's vertical <b>miss</b> from the line"
-    - "<b>Square</b> each miss and add them up"
-    - "Shift the line until that total is smallest"
-    - "<b>Predict</b> a new point by reading its height"
-  caution: "A straight line cannot bend, so check residuals and test R²."
+    - Measure each point's vertical <b>miss</b> from the line
+    - <b>Square</b> each miss and add them up
+    - Shift the line until that total is smallest
+    - <b>Predict</b> a new point by reading its height
+  caution: A straight line cannot bend, so check residuals and test R².
   scene: linear
   words:
-    miss: "Vertical misses"
-    squared: "Squared error"
-    best: "Least squares"
-    predict: "Predict y from x"
+    miss: Vertical misses
+    squared: Squared error
+    best: Least squares
+    predict: Predict y from x
 caution:
   h: A high R² does not mean the line is right
   p: "R² says how much of the ups and downs the line explains: 1 is perfect, 0 is no better than guessing the average. A line can score well and still be the wrong shape. Look at the curve and the <mark>residuals</mark> too, and always read the <mark>test</mark> R²."
@@ -50,9 +50,9 @@ play:
 quiz:
   - q: The line fits your training points with R² of 0.95 but the test R² is 0.30. What is the most likely cause?
     a:
-      - The line is overfitting, or the test points come from a different pattern
-      - R² cannot go below 0.95 once it is that high
-      - Test points are always scored lower
+      - Overfitting or a shifted test data pattern
+      - R² can never drop once it reaches 0.95
+      - Test sets are always graded more strictly
     correct: 0
     right: Right. A big gap between train and test R² means the model learned something the new points do not share. With only a slope and an intercept, check for outliers or a changed pattern.
     wrong: Not quite. Train and test R² should be close. When they are not, the model is not carrying over to new points.
@@ -62,9 +62,9 @@ quiz:
       - On a clean straight-line dataset, test R² should be very close to train R².
   - q: Why does least squares square each residual instead of just adding them?
     a:
-      - So positive and negative misses do not cancel out, and big misses count more
-      - Because R² requires negative numbers
-      - To make the line flatter
+      - So opposite misses add up and outliers count more
+      - Because the R² formula requires negative residuals
+      - To keep the fitted straight line nearly flat
     correct: 0
     right: Right. Squaring stops +5 and −5 from cancelling to 0, and penalises huge outliers strongly.
     wrong: Not quite. Without squaring, a line far above half the points and far below the other half would sum to zero.

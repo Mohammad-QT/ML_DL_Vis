@@ -47,17 +47,17 @@ ui:
 quiz:
   - q: Why does a convolutional layer reuse the same 3 × 3 filter across the whole image?
     a:
-      - So the network can spot the same edge or stroke wherever it appears, using far fewer weights
-      - So the network only looks at the top-left corner of the image
-      - So every pixel is treated as independent of its neighbors
+      - To detect the same pattern anywhere using fewer weights
+      - To focus only on the top-left corner of every image
+      - To treat every pixel as separate from its neighbours
     correct: 0
     right: Right. Weight sharing lets one filter detect a pattern anywhere on the grid without learning separate weights for every pixel.
     wrong: A filter slides across every location using the same weights. That lets it recognize a stroke anywhere in the image with far fewer parameters.
   - q: What does a 2 × 2 max pooling layer do to a feature map?
     a:
-      - It doubles the width and height by adding new pixels
-      - It shrinks the map and keeps the strongest response in each 2 × 2 patch, tolerating small shifts
-      - It converts the 10 class scores into probabilities that sum to 1
+      - It doubles the map size by adding new interpolated pixels
+      - It shrinks the map, keeping the peak in each 2 × 2 patch
+      - It turns ten class scores into probabilities summing to 1
     correct: 1
     right: Right. Max pooling halves each dimension and passes along the strongest activation in every 2 × 2 window, so tiny shifts barely change the output.
     wrong: Max pooling shrinks the map by keeping the maximum value in each 2 × 2 patch. Converting final scores into probabilities is softmax's job.
