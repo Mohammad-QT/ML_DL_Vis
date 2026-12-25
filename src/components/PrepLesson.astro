@@ -56,8 +56,7 @@ const play = d.play;
   </LearnStep>
 
   <section class="sheet card" role="tabpanel">
-    <h2 class="display">{t.play_h}</h2>
-    <PlayIntro {lang} {play} />
+    <PlayIntro {lang} {play} heading={t.play_h} />
     {part0
       ? <Board lang={lang} model="logistic" preset="blobs" seed={5} height="340px" />
       : <PrepDemo demo={d.id as never} ui={d.ui} />}

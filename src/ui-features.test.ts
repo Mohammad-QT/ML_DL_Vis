@@ -8,6 +8,7 @@ import { afterEach, describe, expect, inject, it, vi } from 'vitest';
 import { swSource } from '../integrations/pwa.mjs';
 import { initCheckSteppers } from './checkStepper';
 import { initGlossaryDrawer } from './glossaryDrawer';
+import { initPlayHelp } from './playHelp';
 import { initPwaUpdates } from './pwaUpdate';
 
 const siteDir = inject('siteDir');
@@ -252,5 +253,40 @@ describe('PWA update check button & green dot', () => {
     btn.click();
     expect(reload).toHaveBeenCalledTimes(1);
     dispose();
+  });
+});
+
+describe('PlayIntro help button & step-by-step mission track', () => {
+  it('renders top-right How to use button (collapsed) and toggles it cleanly', () => {
+    for (const p of ['learn/2-regression/tree/', 'ar/learn/3-classification/knn/']) {
+      const page = readPage(p);
+      document.body.replaceChildren(...page.body.childNodes);
+      initPlayHelp();
+
+      const head = document.querySelector('.play-head')!;
+      const btn = head.querySelector<HTMLButtonElement>('[data-play-help-btn]')!;
+      const box = document.querySelector<HTMLElement>('[data-play-help-box]')!;
+      expect(btn, `${p} help button`).toBeTruthy();
+      expect(box.hidden, `${p} help collapsed`).toBe(true);
+
+      btn.click();
+      expect(box.hidden, `${p} help opened`).toBe(false);
+      expect(btn.getAttribute('aria-expanded')).toBe('true');
+
+      btn.click();
+      expect(box.hidden, `${p} help closed again`).toBe(true);
+      expect(btn.getAttribute('aria-expanded')).toBe('false');
+
+      // Step-by-step mission track sits above the board inside .boardwrap
+      const wrap = document.querySelector<HTMLElement>('.boardwrap')!;
+      const missions = wrap.querySelector<HTMLElement>('[data-role="missions"]')!;
+      const play = wrap.querySelector<HTMLElement>('.play')!;
+      expect(Boolean(missions.compareDocumentPosition(play) & Node.DOCUMENT_POSITION_FOLLOWING), `${p} missions above play`).toBe(true);
+      const steps = [...missions.querySelectorAll<HTMLElement>('.m-step')];
+      expect(steps.length, `${p} mission steps`).toBeGreaterThanOrEqual(2);
+      expect(steps[0].classList.contains('active')).toBe(true);
+      expect(steps[1].classList.contains('upcoming')).toBe(true);
+      expect(missions.querySelectorAll('.m-arrow')).toHaveLength(steps.length - 1);
+    }
   });
 });
