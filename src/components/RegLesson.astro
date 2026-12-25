@@ -117,8 +117,8 @@ const play = d.play;
     <div class="read">
       <h2 class="display">{t.code_h}</h2>
       <p class="muted">{t.code_p}</p>
-      <CodeTab lang={lang} code={d.code} colabTry={d.colab_try} />
-      <CodeOptions lang={lang} current={key}>
+      <CodeTab lang={lang} lessonKey={key} code={d.code} colabTry={d.colab_try} />
+      <CodeOptions lang={lang} current={key} secondary={key !== '8/cnn'}>
         {!extra && <a class="btn ghost" href={href(lang, `compare/?task=reg&a=${d.model}&b=${d.compare}`)}><span>{fill(t.compare_reg, { m: d.short })}</span> <span class="arr">→</span></a>}
       </CodeOptions>
     </div>
