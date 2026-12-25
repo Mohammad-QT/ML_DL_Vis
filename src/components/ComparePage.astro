@@ -12,7 +12,7 @@ import { compare } from '../i18n/pages';
 interface Props { lang: Lang }
 const { lang } = Astro.props;
 const t = { ...common[lang], ...compare[lang] };
-const strings = Object.fromEntries(Object.keys(t).filter(k => /^(m_|s_|rs_|p_|v_|c_|e_|cls_|sb_|ov_|train|test|flip)/.test(k)).map(k => [k, t[k as keyof typeof t]]));
+const strings = Object.fromEntries(Object.keys(t).filter(k => /^(m_|s_|rs_|p_|v_|c_|e_|cls_|sb_|ov_|train|test|flip|copied)/.test(k)).map(k => [k, t[k as keyof typeof t]]));
 const json = JSON.stringify(strings).replace(/</g, '\\u003c');
 const presets = ['moons', 'blobs', 'circles', 'xor'] as const;
 const regPresets = ['curve', 'line', 'steps', 'sine', 'outliers'] as const;
@@ -58,8 +58,10 @@ const sides = [{ key: 'a', label: t.algo_a }, { key: 'b', label: t.algo_b }];
         <button class="on" data-cls="0" aria-pressed="true"><span class="swatch a"></span><span>{t.cls_a}</span></button><button data-cls="1" aria-pressed="false"><span class="swatch b"></span><span>{t.cls_b}</span></button></div></div>
     <div class="acts">
       <button class="chip act" id="resplit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>{t.resplit}</button>
+      <button class="chip act" id="reset">{t.reset}</button>
       <button class="chip act" data-role="undo" disabled><Fragment set:html={ICON.undo} />{t.undo}</button>
       <button class="chip act" id="clear"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>{t.clear}</button>
+      <button class="chip act" id="copylink">{t.copy_link}</button>
     </div>
     <!-- 4. Quiet helper text by the boards. -->
     <p class="legend"><span class="swatch ring"></span><span>{t.legend_test}</span></p>
@@ -342,7 +344,11 @@ const sides = [{ key: 'a', label: t.algo_a }, { key: 'b', label: t.algo_b }];
     const c = fresh($<HTMLCanvasElement>('canvas', s.el));
     const other = () => (s.key === 'a' ? sides.b : sides.a).board;
     const onHover = (g: { x: number; y: number } | null) => other()?.setGhost(g);
-    s.board = task === 'reg' ? new RegBoard(c, store, { onAdd: add, onHover }) : new Board(c, store, { onAdd: add, onHover });
+    const onMove = (i: number, p: { x: number; y: number }) => store.move(i, p.x, p.y);
+    const onRemove = (i: number) => { store.removeAt(i); syncUndo(); };
+    s.board = task === 'reg'
+      ? new RegBoard(c, store, { onAdd: add, onHover, onMove, onRemove })
+      : new Board(c, store, { onAdd: add, onHover, onMove, onRemove });
   }
 
   const fmt = (spec: ParamSpec, v: number) => (spec.log ? String(+Math.pow(10, v).toPrecision(2)) : String(v));
@@ -507,6 +513,16 @@ const sides = [{ key: 'a', label: t.algo_a }, { key: 'b', label: t.algo_b }];
     $$('[data-rpreset]').forEach(x => x.classList.toggle('on', x === b));
   }));
   $('#resplit').addEventListener('click', () => store.resplit());
+  $('#reset').addEventListener('click', () => {
+    store.reset();
+    $$('[data-preset]').forEach(x => x.classList.toggle('on', x.dataset.preset === store.presetName));
+    $$('[data-rpreset]').forEach(x => x.classList.toggle('on', x.dataset.rpreset === store.presetName));
+  });
+  $('#copylink').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(location.href); } catch { /* ignore */ }
+    const toast = document.getElementById('toast');
+    if (toast) { toast.textContent = S.copied; toast.classList.add('show'); setTimeout(() => toast.classList.remove('show'), 1800); }
+  });
   $('#clear').addEventListener('click', () => { store.clear(); $$('[data-preset],[data-rpreset]').forEach(x => x.classList.remove('on')); });
   const undoLast = () => { const p = undo.pop(x => store.points.includes(x)); if (p) store.remove(p); };
   $$('[data-role="undo"]').forEach(b => b.addEventListener('click', undoLast));

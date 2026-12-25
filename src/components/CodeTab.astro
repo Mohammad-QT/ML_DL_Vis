@@ -1,0 +1,83 @@
+---
+// Reusable Code block with Copy, Play-tab live sync badge, Explain-lines toggle, Colab-try hints, and Arabic Colab guide.
+import { common, type Lang } from '../i18n/ui';
+
+interface Props {
+  lang: Lang;
+  code: string;
+  colabTry?: string[];
+}
+const { lang, code, colabTry = [] } = Astro.props;
+const c = common[lang];
+const hl = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;')
+  .replace(/\b(from|import)\b|\b\d+(?:\.\d+)?\b/g, (m, kw) => `<span class="${kw ? 'k' : 'n'}">${m}</span>`);
+
+const explanations: Array<{ token: string; text: string }> = [];
+if (/\bfrom\b|\bimport\b/.test(code)) explanations.push({ token: 'from / import', text: c.exp_import });
+if (/StandardScaler/.test(code)) explanations.push({ token: 'StandardScaler', text: c.exp_scaler });
+if (/fit_transform/.test(code)) explanations.push({ token: 'fit_transform / transform', text: c.exp_fit_trans });
+if (/PolynomialFeatures/.test(code)) explanations.push({ token: 'PolynomialFeatures', text: c.exp_poly });
+if (/\.fit\(/.test(code)) explanations.push({ token: '.fit(X_train, y_train)', text: c.exp_fit });
+if (/\.predict\(/.test(code)) explanations.push({ token: '.predict(X_test)', text: c.exp_predict });
+if (/random_state/.test(code)) explanations.push({ token: 'random_state', text: c.exp_seed });
+if (/early_stopping_rounds/.test(code)) explanations.push({ token: 'early_stopping_rounds', text: c.exp_boost });
+
+const arSteps = [
+  '1. Load the data — تحميل البيانات من رابط GitHub مباشرة دون رفع ملفات.',
+  '2. Split into train and test — تقسيم البيانات إلى تدريب (75%) واختبار (25%).',
+  '3. Scale the features — توحيد المقياس على بيانات التدريب فقط (عند الحاجة).',
+  '4. Fit the model — تدريب النموذج بنفس الكود الظاهر أعلاه.',
+  '5. Evaluate — عرض الدقة أو R² ومصفوفة الالتباس على بيانات الاختبار.',
+  '6. Visualise — رسم الخط الفاصل أو المنحنى لترى قرار النموذج بصريًا.',
+];
+---
+<div data-code-wrap data-copied={c.copied}>
+<div class="codebar">
+  <span class="sync-pill" data-sync-badge hidden>● {c.synced_badge}</span>
+  <button class="chip" data-sync-reset hidden>{c.sync_reset}</button>
+  <span class="cb-sp"></span>
+  {explanations.length > 0 && (
+    <button class="chip" data-explain-code data-show-label={c.explain_code} data-hide-label={c.explain_hide}>{c.explain_code}</button>
+  )}
+  <button class="chip" data-copy-code>{c.copy_code}</button>
+</div>
+<pre data-code-pre data-raw-code={code} set:html={hl(code)} />
+{explanations.length > 0 && (
+  <div class="explain-box" data-explain-box hidden>
+    <ul>
+      {explanations.map(e => (
+        <li><code>{e.token}</code> — {e.text}</li>
+      ))}
+    </ul>
+  </div>
+)}
+{colabTry.length > 0 && (
+  <div class="colab-try">
+    <span class="label">{c.colab_try_h}</span>
+    <ul>{colabTry.map(t => <li>{t}</li>)}</ul>
+  </div>
+)}
+{lang === 'ar' && (
+  <div class="ar-guide">
+    <span class="label" set:html={c.ar_colab_h} />
+    <ul>{arSteps.map(s => <li>{s}</li>)}</ul>
+  </div>
+)}
+</div>
+
+<script>
+  import { initCodeTabs } from '../codeSync';
+  initCodeTabs();
+</script>
+
+<style>
+  .codebar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 14px 0 8px; }
+  .codebar[hidden] { display: none; }
+  .cb-sp { flex: 1; }
+  .sync-pill { font: 600 12.5px var(--mono); color: var(--ok); background: rgba(15, 122, 78, .14); padding: 4px 10px; border-radius: 99px; }
+  .sync-pill[hidden], button[hidden] { display: none; }
+  .explain-box, .colab-try, .ar-guide { margin-top: 12px; background: var(--paper); border-radius: 14px; padding: 12px 16px; font-size: 14.5px; line-height: 1.5; }
+  .explain-box[hidden] { display: none; }
+  .explain-box ul, .colab-try ul, .ar-guide ul { list-style: disc; padding-inline-start: 20px; display: grid; gap: 6px; margin-top: 6px; }
+  .ar-guide { border-inline-start: 4px solid var(--a); }
+</style>
