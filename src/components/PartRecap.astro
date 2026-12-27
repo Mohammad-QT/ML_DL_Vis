@@ -55,7 +55,7 @@ const yn = (v: 'yes' | 'no' | 'some') => (v === 'yes' ? c.recap_yes : v === 'no'
             <td><span class:list={['pill', r.curve]}>{yn(r.curve)}</span></td>
             <td class="mono">{r.knob}</td>
             <td><span class:list={['pill', r.exp]}>{yn(r.exp)}</span></td>
-            <td><a class="chip" href={href(lang, `compare/?${kind === 'reg' ? 'task=reg&' : ''}a=${r.id}&b=${r.cmp}`)}>{c.recap_compare}</a></td>
+            <td><a class="chip" href={href(lang, `compare/?${kind === 'reg' ? 'task=reg&' : ''}a=${r.id}&b=${r.cmp}&from=${kind === 'reg' ? '2/forest' : '3/forest'}`)}>{c.recap_compare}</a></td>
           </tr>
         ))}
       </tbody>

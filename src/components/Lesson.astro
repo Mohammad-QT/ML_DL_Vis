@@ -108,7 +108,7 @@ const play = d.play;
       <p class="muted">{t.code_p}</p>
       <CodeTab lang={lang} lessonKey={key} code={d.code} colabTry={d.colab_try} />
       <CodeOptions lang={lang} current={key} secondary={key !== '8/cnn'}>
-        <a class="btn ghost" href={href(lang, `compare/?a=${d.model}&b=${d.compare}`)}><span>{fill(t.compare_cta, { m: d.short })}</span> <span class="arr">→</span></a>
+        <a class="btn ghost" href={href(lang, `compare/?a=${d.model}&b=${d.compare}&from=${key}`)}><span>{fill(t.compare_cta, { m: d.short })}</span> <span class="arr">→</span></a>
       </CodeOptions>
     </div>
     {d.model === 'forest' && <PartRecap lang={lang} kind="cls" />}
