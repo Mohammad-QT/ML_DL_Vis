@@ -103,11 +103,19 @@ function toText(src: string | string[] | undefined): string {
   return Array.isArray(src) ? src.join('') : src;
 }
 
+export interface TryPatch {
+  label: string;
+  find: string;
+  replace: string;
+}
+
 export interface TryTarget {
   text: string;
   cellIndex: number;
   token: string | null;
   line: number | null;
+  tip?: string;
+  patch?: TryPatch;
 }
 
 const KNOWN_TRY_TOKENS = [
@@ -141,6 +149,53 @@ function extractCandidateTokens(prompt: string): string[] {
   return out;
 }
 
+function buildPatchForCell(prompt: string, cellSource: string): { tip?: string; patch?: TryPatch; token?: string } {
+  // Case A: safely remove/skip StandardScaler block (avoids leaving bare fit_transform/transform)
+  if (/StandardScaler/i.test(prompt) && /remove|skip|without|بدون|احذف|تخط/i.test(prompt)) {
+    const m = cellSource.match(/^([ \t]*\w+\s*=\s*StandardScaler\([^\n]*\)\n[ \t]*(\w+)\s*=\s*\w+\.fit_transform\((\w+)\)\n[ \t]*(\w+)\s*=\s*\w+\.transform\((\w+)\))/m);
+    if (m) {
+      const replace = `# StandardScaler skipped\n${m[2]} = ${m[3]}\n${m[4]} = ${m[5]}`;
+      return {
+        token: m[1].split('\n')[0].trim(),
+        tip: `${m[2]}, ${m[4]} = ${m[3]}, ${m[5]}`,
+        patch: { label: 'No StandardScaler', find: m[1], replace },
+      };
+    }
+  }
+
+  // Case B: swap a named parameter value like n_neighbors=1, C=0.05, gamma=0.05, max_depth=1, etc.
+  for (const pm of prompt.matchAll(/\b([A-Za-z_][A-Za-z0-9_]*)\s*=\s*([A-Za-z0-9_."'-]+)/g)) {
+    const key = pm[1];
+    const nextVal = pm[2].replace(/[.,;]+$/, '');
+    const curRe = new RegExp(`\\b${escRe(key)}\\s*=\\s*([^,)\\n#]+)`);
+    const cm = cellSource.match(curRe);
+    if (cm) {
+      const curVal = cm[1].trim();
+      if (curVal !== nextVal) {
+        const find = cm[0].trim();
+        const rep = `${key}=${nextVal}`;
+        return {
+          token: find,
+          tip: `${find} → ${rep}`,
+          patch: { label: rep, find, replace: rep },
+        };
+      }
+    }
+  }
+
+  // Case C: .head() -> .tail(10)
+  if (/tail\(10\)/i.test(prompt) && /\.head\([^)]*\)/.test(cellSource)) {
+    const hm = cellSource.match(/\.head\([^)]*\)/)!;
+    return {
+      token: hm[0],
+      tip: `${hm[0]} → .tail(10)`,
+      patch: { label: '.tail(10)', find: hm[0], replace: '.tail(10)' },
+    };
+  }
+
+  return {};
+}
+
 export function matchTryTargets(colabTry: string[], nb: ParsedNotebook): TryTarget[] {
   const codeCells = nb.cells.filter((c): c is Extract<NbCell, { type: 'code' }> => c.type === 'code');
   if (!colabTry.length || !codeCells.length) return [];
@@ -166,21 +221,27 @@ export function matchTryTargets(colabTry: string[], nb: ParsedNotebook): TryTarg
           if (line.trim().startsWith('#')) continue;
           const m = line.match(argRe);
           if (m) {
+            const extra = buildPatchForCell(text, cell.source);
             return {
               text,
               cellIndex: cell.codeIndex,
-              token: m[0].trim(),
+              token: extra.token ?? m[0].trim(),
               line: li + 1,
+              tip: extra.tip,
+              patch: extra.patch,
             };
           }
         }
       }
     }
+    const extra = buildPatchForCell(text, fallbackCell.source);
     return {
       text,
       cellIndex: fallbackCell.codeIndex,
-      token: null,
+      token: extra.token ?? null,
       line: fallbackLineIdx >= 0 ? fallbackLineIdx + 1 : 1,
+      tip: extra.tip,
+      patch: extra.patch,
     };
   });
 }
@@ -252,9 +313,13 @@ export function loadLessonNotebook(lessonKey: string): ParsedNotebook {
     }
   }
 
+  const filteredSections = sections.filter(
+    sec => !(sec.codeIndices.length === 0 && /^(\d+\.\s*)?try (it yourself|this)\b/i.test(sec.title)),
+  );
+
   return {
     introHtml: introParts.join('\n'),
-    sections,
+    sections: filteredSections,
     cells,
     codeCount: codeIndex,
     packages: [...pkgSet],

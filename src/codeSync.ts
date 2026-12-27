@@ -61,6 +61,14 @@ function showToast(msg: string) {
   setTimeout(() => toast.classList.remove('show'), 1800);
 }
 
+interface CellSnapshot {
+  stdout: string;
+  html: string;
+  plots: string[];
+}
+
+type BaMode = 'before' | 'after' | 'overlay';
+
 interface CellHandle {
   index: number;
   el: HTMLElement;
@@ -76,14 +84,20 @@ interface CellHandle {
   outBox: HTMLElement | null;
   outBody: HTMLElement | null;
   outLabel: HTMLElement | null;
+  baBar: HTMLElement | null;
   toggleOutBtn: HTMLButtonElement | null;
   stdoutEl: HTMLElement | null;
   htmlEl: HTMLElement | null;
   plotsEl: HTMLElement | null;
   stderrEl: HTMLElement | null;
+  prevSnap: CellSnapshot | null;
+  curSnap: CellSnapshot | null;
+  baMode: BaMode;
   resize: () => void;
   render: (code: string) => void;
   setOutCollapsed: (collapsed: boolean) => void;
+  renderOutput: () => void;
+  recordSnapshot: (snap: CellSnapshot) => void;
   clearOutput: () => void;
 }
 
@@ -122,6 +136,12 @@ export function initCodeTabs() {
       hideOut: wrap.dataset.hideOut ?? 'Hide output',
       showOut: wrap.dataset.showOut ?? 'Show output',
       plotZoom: wrap.dataset.plotZoom ?? 'Click to enlarge',
+      baBefore: wrap.dataset.baBefore ?? 'Before',
+      baAfter: wrap.dataset.baAfter ?? 'After',
+      baOverlay: wrap.dataset.baOverlay ?? 'Overlay',
+      baFlip: wrap.dataset.baFlip ?? 'Flip',
+      tryApply: wrap.dataset.tryApply ?? 'Apply & compare',
+      tryRestore: wrap.dataset.tryRestore ?? 'Restore',
     };
 
     const sections = [...wrap.querySelectorAll<HTMLElement>('[data-nb-sec]')];
@@ -158,16 +178,38 @@ export function initCodeTabs() {
       const outBox = el.querySelector<HTMLElement>('[data-cell-out]');
       const outBody = el.querySelector<HTMLElement>('[data-cell-out-body]');
       const outLabel = el.querySelector<HTMLElement>('[data-cell-out-label]');
+      const baBar = el.querySelector<HTMLElement>('[data-cell-ba]');
       const toggleOutBtn = el.querySelector<HTMLButtonElement>('[data-cell-toggle-out]');
       const stdoutEl = el.querySelector<HTMLElement>('[data-cell-stdout]');
       const htmlEl = el.querySelector<HTMLElement>('[data-cell-html]');
       const plotsEl = el.querySelector<HTMLElement>('[data-cell-plots]');
       const stderrEl = el.querySelector<HTMLElement>('[data-cell-stderr]');
 
+      const makeThumb = (b64: string, alt: string, extraClass = '') => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = extraClass ? `plot-thumb ${extraClass}` : 'plot-thumb';
+        btn.dataset.plotOpen = '';
+        btn.setAttribute('aria-label', `${labels.plotZoom}: ${alt}`);
+        btn.title = labels.plotZoom;
+        const img = document.createElement('img');
+        img.src = `data:image/png;base64,${b64}`;
+        img.alt = alt;
+        const pill = document.createElement('span');
+        pill.className = 'plot-zoom-pill';
+        pill.setAttribute('aria-hidden', 'true');
+        pill.textContent = `⤢ ${labels.plotZoom}`;
+        btn.append(img, pill);
+        return btn;
+      };
+
       const handle: CellHandle = {
         index, el, secEl, ta, pre, orig, cur: orig, tryToken,
-        countEl, durEl, playBtn, outBox, outBody, outLabel, toggleOutBtn,
+        countEl, durEl, playBtn, outBox, outBody, outLabel, baBar, toggleOutBtn,
         stdoutEl, htmlEl, plotsEl, stderrEl,
+        prevSnap: null,
+        curSnap: null,
+        baMode: 'after',
         resize() {
           if (!ta) return;
           ta.style.height = 'auto';
@@ -187,10 +229,84 @@ export function initCodeTabs() {
           if (outLabel) outLabel.textContent = collapsed ? labels.outHidden : labels.outLabel;
           if (toggleOutBtn) toggleOutBtn.textContent = collapsed ? labels.showOut : labels.hideOut;
         },
+        renderOutput() {
+          const hasBa = Boolean(handle.prevSnap && handle.curSnap);
+          const hasDualPlots = Boolean(handle.prevSnap?.plots.length && handle.curSnap?.plots.length);
+          const activeSnap = (hasBa && handle.baMode === 'before' ? handle.prevSnap : handle.curSnap) ?? null;
+
+          if (baBar) {
+            baBar.hidden = !hasBa;
+            const ovBtn = baBar.querySelector<HTMLButtonElement>('[data-ba-mode="overlay"]');
+            if (ovBtn) ovBtn.hidden = !hasDualPlots;
+            baBar.querySelectorAll<HTMLButtonElement>('[data-ba-mode]').forEach(b => {
+              const on = b.dataset.baMode === handle.baMode;
+              b.classList.toggle('on', on);
+              b.setAttribute('aria-pressed', String(on));
+            });
+          }
+
+          if (stdoutEl) {
+            const text = activeSnap?.stdout ?? '';
+            stdoutEl.textContent = text;
+            stdoutEl.hidden = !text;
+            stdoutEl.classList.toggle('is-before', hasBa && handle.baMode === 'before');
+            stdoutEl.classList.toggle('is-after', hasBa && handle.baMode !== 'before');
+          }
+
+          if (htmlEl) {
+            const html = activeSnap?.html ?? '';
+            htmlEl.innerHTML = html;
+            htmlEl.hidden = !html;
+          }
+
+          if (plotsEl) {
+            if (hasDualPlots && handle.prevSnap && handle.curSnap) {
+              const stageNodes = handle.curSnap.plots.map((afterB64, i) => {
+                const beforeB64 = handle.prevSnap!.plots[i] ?? handle.prevSnap!.plots[0];
+                const stage = document.createElement('div');
+                stage.className = 'ba-plot-stage';
+                stage.dataset.mode = handle.baMode;
+                const tag = document.createElement('span');
+                tag.className = 'ba-tag';
+                tag.textContent = handle.baMode === 'before' ? labels.baBefore : handle.baMode === 'overlay' ? labels.baOverlay : labels.baAfter;
+                const flipBtn = document.createElement('button');
+                flipBtn.type = 'button';
+                flipBtn.className = 'ba-flip-overlay';
+                flipBtn.dataset.baFlipOverlay = '';
+                flipBtn.textContent = `⇄ ${labels.baFlip} (${handle.baMode === 'before' ? labels.baAfter : labels.baBefore})`;
+                stage.append(
+                  makeThumb(beforeB64, `Cell ${index + 1} plot ${i + 1} (${labels.baBefore})`, 'ba-layer before'),
+                  makeThumb(afterB64, `Cell ${index + 1} plot ${i + 1} (${labels.baAfter})`, 'ba-layer after'),
+                  tag,
+                  flipBtn,
+                );
+                return stage;
+              });
+              plotsEl.replaceChildren(...stageNodes);
+              plotsEl.hidden = false;
+            } else if (activeSnap?.plots.length) {
+              plotsEl.replaceChildren(...activeSnap.plots.map((b64, i) => makeThumb(b64, `Cell ${index + 1} plot ${i + 1}`)));
+              plotsEl.hidden = false;
+            } else {
+              plotsEl.replaceChildren();
+              plotsEl.hidden = true;
+            }
+          }
+        },
+        recordSnapshot(snap: CellSnapshot) {
+          if (handle.curSnap) handle.prevSnap = handle.curSnap;
+          handle.curSnap = snap;
+          handle.baMode = 'after';
+          handle.renderOutput();
+        },
         clearOutput() {
           if (outBox) outBox.hidden = true;
           handle.setOutCollapsed(false);
-          if (stdoutEl) { stdoutEl.textContent = ''; stdoutEl.hidden = true; }
+          handle.prevSnap = null;
+          handle.curSnap = null;
+          handle.baMode = 'after';
+          if (baBar) baBar.hidden = true;
+          if (stdoutEl) { stdoutEl.textContent = ''; stdoutEl.hidden = true; stdoutEl.classList.remove('is-before', 'is-after'); }
           if (htmlEl) { htmlEl.replaceChildren(); htmlEl.hidden = true; }
           if (plotsEl) { plotsEl.replaceChildren(); plotsEl.hidden = true; }
           if (stderrEl) { stderrEl.textContent = ''; stderrEl.hidden = true; }
@@ -241,6 +357,27 @@ export function initCodeTabs() {
 
       toggleOutBtn?.addEventListener('click', () => {
         handle.setOutCollapsed(!outBody?.hidden);
+      });
+      baBar?.querySelectorAll<HTMLButtonElement>('[data-ba-mode]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const mode = btn.dataset.baMode as BaMode;
+          if (mode === 'overlay' && !(handle.prevSnap?.plots.length && handle.curSnap?.plots.length)) return;
+          handle.baMode = mode;
+          handle.renderOutput();
+        });
+      });
+      const flipBa = () => {
+        if (!handle.prevSnap || !handle.curSnap) return;
+        handle.baMode = handle.baMode === 'before' ? 'after' : 'before';
+        handle.renderOutput();
+      };
+      baBar?.querySelector<HTMLButtonElement>('[data-ba-flip]')?.addEventListener('click', flipBa);
+      plotsEl?.addEventListener('click', ev => {
+        const target = ev.target;
+        if (target instanceof Element && target.closest('[data-ba-flip-overlay]')) {
+          ev.stopPropagation();
+          flipBa();
+        }
       });
       el.querySelector('[data-cell-clear]')?.addEventListener('click', () => handle.clearOutput());
       playBtn?.addEventListener('click', () => void runUpTo(index));
@@ -340,33 +477,22 @@ export function initCodeTabs() {
         const hasPlots = res.plots.length > 0;
         const errText = [res.stderr.trim(), res.error?.trim()].filter(Boolean).join('\n');
 
-        if (cell.stdoutEl) {
-          cell.stdoutEl.textContent = hasOut ? res.stdout : (!hasHtml && !hasPlots && !errText ? labels.empty : '');
-          cell.stdoutEl.hidden = !cell.stdoutEl.textContent;
-        }
-        if (cell.htmlEl && hasHtml) {
-          cell.htmlEl.innerHTML = res.html;
-          cell.htmlEl.hidden = false;
-        }
-        if (cell.plotsEl && hasPlots) {
-          cell.plotsEl.replaceChildren(...res.plots.map((b64, i) => {
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'plot-thumb';
-            btn.dataset.plotOpen = '';
-            btn.setAttribute('aria-label', `${labels.plotZoom}: Cell ${cell.index + 1} plot ${i + 1}`);
-            btn.title = labels.plotZoom;
-            const img = document.createElement('img');
-            img.src = `data:image/png;base64,${b64}`;
-            img.alt = `Cell ${cell.index + 1} plot ${i + 1}`;
-            const pill = document.createElement('span');
-            pill.className = 'plot-zoom-pill';
-            pill.setAttribute('aria-hidden', 'true');
-            pill.textContent = `⤢ ${labels.plotZoom}`;
-            btn.append(img, pill);
-            return btn;
-          }));
-          cell.plotsEl.hidden = false;
+        const snapStdout = hasOut ? res.stdout : (!hasHtml && !hasPlots && !errText ? labels.empty : '');
+        if (!res.error) {
+          cell.recordSnapshot({
+            stdout: snapStdout,
+            html: hasHtml ? res.html : '',
+            plots: hasPlots ? res.plots : [],
+          });
+        } else {
+          if (cell.stdoutEl) {
+            cell.stdoutEl.textContent = snapStdout;
+            cell.stdoutEl.hidden = !snapStdout;
+          }
+          if (cell.htmlEl && hasHtml) {
+            cell.htmlEl.innerHTML = res.html;
+            cell.htmlEl.hidden = false;
+          }
         }
         if (cell.stderrEl && errText) {
           cell.stderrEl.textContent = errText;
@@ -423,12 +549,14 @@ export function initCodeTabs() {
       });
     });
 
-    const runAll = async () => {
+    const runAll = async (resetOutputs = true) => {
       if (unsupported || busy || !cells.length) return;
       aborted = false;
-      ranSet.clear();
-      execCounter = 0;
-      for (const c of cells) c.clearOutput();
+      if (resetOutputs) {
+        ranSet.clear();
+        execCounter = 0;
+        for (const c of cells) c.clearOutput();
+      }
       for (const s of sections) { s.classList.remove('done', 'err', 'running'); const st = s.querySelector('[data-sec-status]'); if (st) st.textContent = ''; }
       setBusy(true);
       try {
@@ -442,7 +570,29 @@ export function initCodeTabs() {
       }
     };
 
-    runAllBtn?.addEventListener('click', () => void runAll());
+    const runFrom = async (startIdx: number) => {
+      if (unsupported || busy || !cells.length) return;
+      aborted = false;
+      setBusy(true);
+      try {
+        for (let i = 0; i < startIdx; i++) {
+          if (aborted) return;
+          if (!ranSet.has(i)) {
+            const ok = await runSingle(cells[i], i === 0);
+            if (!ok) return;
+          }
+        }
+        for (let i = startIdx; i < cells.length; i++) {
+          if (aborted) return;
+          const ok = await runSingle(cells[i], false);
+          if (!ok) return;
+        }
+      } finally {
+        setBusy(false);
+      }
+    };
+
+    runAllBtn?.addEventListener('click', () => void runAll(true));
     stopBtn?.addEventListener('click', () => {
       aborted = true;
       stopPython();
@@ -467,8 +617,46 @@ export function initCodeTabs() {
         setSectionOpen(s, true);
       }
       if (syncBadge) syncBadge.hidden = true;
+      wrap.querySelectorAll<HTMLButtonElement>('[data-try-apply]').forEach(b => {
+        b.dataset.applied = '';
+        if (b.dataset.applyLabel) b.textContent = b.dataset.applyLabel;
+      });
       resetPythonSession();
       setStatus(labels.hint);
+    });
+
+    // One-click safe experiment patch buttons: capture Before baseline if needed, patch, re-run, and flip Before/After
+    wrap.querySelectorAll<HTMLButtonElement>('[data-try-apply]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        if (unsupported || busy) return;
+        const idx = Number(btn.dataset.targetCell);
+        const find = btn.dataset.patchFind ?? '';
+        const replace = btn.dataset.patchReplace ?? '';
+        const target = cells.find(c => c.index === idx);
+        if (!target || !find) return;
+
+        setSectionOpen(target.secEl, true);
+        target.el.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+
+        if (btn.dataset.applied === '1') {
+          target.render(target.orig);
+          btn.dataset.applied = '';
+          btn.textContent = btn.dataset.applyLabel ?? `▶ ${labels.tryApply}`;
+          if (ranSet.has(target.index)) await runFrom(target.index);
+          return;
+        }
+
+        if (!ranSet.has(cells.length - 1)) {
+          await runAll(false);
+        }
+        if (target.cur.includes(find)) {
+          target.tryToken = replace.split('\n')[0];
+          target.render(target.cur.replace(find, replace));
+          btn.dataset.applied = '1';
+          btn.textContent = `↺ ${labels.tryRestore}`;
+          await runFrom(target.index);
+        }
+      });
     });
 
     // Interactive "Try this" jump buttons: open section, underline target token, scroll, focus & select
