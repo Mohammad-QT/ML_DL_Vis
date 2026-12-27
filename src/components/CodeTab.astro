@@ -3,7 +3,7 @@
 // Groups each lesson's real `.ipynb` into collapsible step boxes (closed by default, auto-opening when run),
 // highlights Core & Visual steps, shows animated loading shimmers, duration under [n], and Hide/Show output toggles.
 import { common, type Lang } from '../i18n/ui';
-import { loadLessonNotebook } from '../pyrunner/notebook';
+import { loadLessonNotebook, matchTryTargets, type TryTarget } from '../pyrunner/notebook';
 import { highlightPython } from '../codeSync';
 
 interface Props {
@@ -16,6 +16,13 @@ const { lang, lessonKey, code, colabTry = [] } = Astro.props;
 const c = common[lang];
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 const nb = loadLessonNotebook(lessonKey);
+const tryTargets = matchTryTargets(colabTry, nb);
+const targetsByCell = new Map<number, TryTarget[]>();
+for (const tgt of tryTargets) {
+  const list = targetsByCell.get(tgt.cellIndex) ?? [];
+  list.push(tgt);
+  targetsByCell.set(tgt.cellIndex, list);
+}
 
 const allSource = nb.cells.filter(cell => cell.type === 'code').map(cell => cell.source).join('\n') || code;
 const explanations: Array<{ token: string; text: string }> = [];
@@ -47,6 +54,8 @@ const arSteps = [
   data-datasets={JSON.stringify(nb.datasets)}
   data-unsupported={nb.unsupported ? '1' : '0'}
   data-py-boot={c.py_boot}
+  data-py-warming={c.py_warming}
+  data-py-ready={c.py_ready}
   data-py-pkgs={c.py_pkgs}
   data-py-running={c.py_running}
   data-nb-running-cell={c.nb_running_cell}
@@ -70,13 +79,13 @@ const arSteps = [
           <span aria-hidden="true">■</span> <span>{c.stop_code}</span>
         </button>
         <button type="button" class="chip" data-nb-reset>{c.nb_reset}</button>
-        <button type="button" class="chip" data-nb-toggle-all data-expand={c.nb_expand_all} data-collapse={c.nb_collapse_all}>{c.nb_expand_all}</button>
+        <button type="button" class="chip" data-nb-toggle-all data-expand={c.nb_expand_all} data-collapse={c.nb_collapse_all}>{c.nb_collapse_all}</button>
         <span class="py-status" data-py-status>{c.nb_hint}</span>
       </>
     ) : (
       <>
         <div class="py-unsupported" data-py-unsupported>{c.py_tf_note}</div>
-        <button type="button" class="chip" data-nb-toggle-all data-expand={c.nb_expand_all} data-collapse={c.nb_collapse_all}>{c.nb_expand_all}</button>
+        <button type="button" class="chip" data-nb-toggle-all data-expand={c.nb_expand_all} data-collapse={c.nb_collapse_all}>{c.nb_collapse_all}</button>
       </>
     )}
     <span class="cb-sp"></span>
@@ -109,11 +118,11 @@ const arSteps = [
         class="nb-sec"
         data-nb-sec={sec.id}
         data-kind={sec.kind}
-        data-open="0"
+        data-open="1"
         data-code-indices={JSON.stringify(sec.codeIndices)}
       >
         <header class="nb-sec-head">
-          <button type="button" class="nb-sec-toggle" data-sec-toggle aria-expanded="false">
+          <button type="button" class="nb-sec-toggle" data-sec-toggle aria-expanded="true">
             <span class="nb-chev" aria-hidden="true">▸</span>
             <span class="nb-sec-title" dir="ltr">{sec.title}</span>
             {sec.kind === 'core' && (
@@ -134,11 +143,14 @@ const arSteps = [
           )}
         </header>
 
-        <div class="nb-sec-body" data-sec-body hidden>
+        <div class="nb-sec-body" data-sec-body>
           {sec.cells.map(cell => cell.type === 'markdown' ? (
             <div class="nb-md" dir="ltr" set:html={cell.html} />
-          ) : (
-            <div class="nb-cell" data-nb-cell={cell.codeIndex} dir="ltr">
+          ) : (() => {
+            const cellTargets = targetsByCell.get(cell.codeIndex) ?? [];
+            const primaryToken = cellTargets.find(t => t.token)?.token ?? '';
+            return (
+            <div class="nb-cell" data-nb-cell={cell.codeIndex} data-try-token={primaryToken} dir="ltr">
               <div class="nb-gutter">
                 {!nb.unsupported && (
                   <button
@@ -154,9 +166,25 @@ const arSteps = [
                 <span class="nb-dur mono" data-cell-dur hidden></span>
               </div>
               <div class="nb-body">
+                {cellTargets.length > 0 && (
+                  <div class="cell-try-hint" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
+                    {cellTargets.map(tgt => (
+                      <button
+                        type="button"
+                        class="cell-try-chip"
+                        data-try-jump
+                        data-target-cell={tgt.cellIndex}
+                        data-target-token={tgt.token ?? ''}
+                      >
+                        <span class="try-star" aria-hidden="true">★</span>
+                        <span class="try-txt">{tgt.text}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <div class="code-editor">
                   <div class="run-shimmer" aria-hidden="true"></div>
-                  <pre class="code-hl" aria-hidden="true" data-code-pre data-raw-code={cell.source} set:html={highlightPython(cell.source) + (cell.source.endsWith('\n') ? ' ' : '\n')} />
+                  <pre class="code-hl" aria-hidden="true" data-code-pre data-raw-code={cell.source} set:html={highlightPython(cell.source, primaryToken || null) + (cell.source.endsWith('\n') ? ' ' : '\n')} />
                   <textarea
                     class="code-ta"
                     data-code-ta
@@ -183,16 +211,30 @@ const arSteps = [
                 </div>
               </div>
             </div>
-          ))}
+            );
+          })())}
         </div>
       </section>
     ))}
   </div>
 
-  {colabTry.length > 0 && (
+  {tryTargets.length > 0 && (
     <div class="colab-try">
       <span class="label">{c.colab_try_h}</span>
-      <ul>{colabTry.map(t => <li>{t}</li>)}</ul>
+      <div class="try-list">
+        {tryTargets.map(tgt => (
+          <button
+            type="button"
+            class="try-jump-row"
+            data-try-jump
+            data-target-cell={tgt.cellIndex}
+            data-target-token={tgt.token ?? ''}
+          >
+            <span class="try-jump-text">{tgt.text}</span>
+            <span class="try-jump-cta mono">{c.try_jump} <span class="arr" aria-hidden="true">→</span></span>
+          </button>
+        ))}
+      </div>
     </div>
   )}
   {lang === 'ar' && (
@@ -238,7 +280,7 @@ const arSteps = [
 
   .nb-intro { border: 1.5px solid var(--rule); border-radius: 14px; background: var(--paper); padding: 12px 16px; }
 
-  .nb-sections { display: grid; gap: 10px; width: 100%; }
+  .nb-sections { display: grid; gap: 14px; width: 100%; }
   .nb-sec {
     position: relative;
     border: 1.5px solid var(--rule);
@@ -249,12 +291,12 @@ const arSteps = [
   }
   .nb-sec[data-kind="core"] {
     border-inline-start: 4px solid var(--hl);
-    background: color-mix(in srgb, var(--hl) 7%, var(--sheet));
-    box-shadow: 0 0 0 1px color-mix(in srgb, var(--hl) 32%, transparent);
+    background: color-mix(in srgb, var(--hl) 5%, var(--sheet));
+    box-shadow: 0 2px 0 color-mix(in srgb, var(--hl) 20%, transparent);
   }
   .nb-sec[data-kind="visual"] {
     border-inline-start: 4px solid var(--a);
-    background: color-mix(in srgb, var(--a) 6%, var(--sheet));
+    background: color-mix(in srgb, var(--a) 4%, var(--sheet));
   }
   .nb-sec.running {
     border-color: var(--hl);
@@ -345,6 +387,41 @@ const arSteps = [
   }
   .code-hl { pointer-events: none; background: transparent; color: var(--code-ink); overflow: hidden; }
   .code-hl :global(.s) { color: #9ee09e; }
+  .code-hl :global(.try-target) {
+    text-decoration: underline wavy var(--hl);
+    text-underline-offset: 3px;
+    background: color-mix(in srgb, var(--hl) 20%, transparent);
+    border-radius: 3px;
+  }
+  .nb-cell.try-focus .code-editor {
+    border-color: var(--hl);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--hl) 32%, transparent);
+  }
+  .cell-try-hint { display: flex; flex-wrap: wrap; gap: 6px; }
+  .cell-try-chip {
+    display: inline-flex; align-items: center; gap: 6px; text-align: start;
+    border: 1.5px solid color-mix(in srgb, var(--hl) 55%, var(--rule));
+    background: color-mix(in srgb, var(--hl) 12%, var(--sheet));
+    color: var(--ink); border-radius: 10px; padding: 5px 10px;
+    font: 600 12.5px/1.35 var(--body); cursor: pointer;
+    transition: border-color .15s, background-color .15s;
+  }
+  .cell-try-chip:hover { border-color: var(--hl); background: color-mix(in srgb, var(--hl) 22%, var(--sheet)); }
+  .try-star { color: var(--hl); font-weight: 700; flex: none; }
+  .try-list { display: grid; gap: 8px; margin-top: 8px; }
+  .try-jump-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    width: 100%; text-align: start; border: 1.5px solid var(--rule); border-radius: 11px;
+    background: var(--sheet); color: var(--ink); padding: 9px 12px;
+    font: 600 14px/1.4 var(--body); cursor: pointer;
+    transition: border-color .15s, transform .12s;
+  }
+  .try-jump-row:hover { border-color: var(--hl); transform: translateY(-1px); }
+  .try-jump-cta {
+    font-size: 12px; font-weight: 700; color: var(--ink);
+    background: color-mix(in srgb, var(--hl) 26%, var(--sheet));
+    padding: 3px 9px; border-radius: 99px; white-space: nowrap;
+  }
   .code-ta {
     position: absolute; inset: 0; resize: none; background: transparent;
     color: transparent; caret-color: var(--hl); overflow-x: auto; overflow-y: hidden; outline: none;

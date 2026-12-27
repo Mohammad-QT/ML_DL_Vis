@@ -2,7 +2,7 @@
 // collapsible step boxes (auto-opening when run), Expand/Collapse all, Run step, Run all,
 // animated loading states, execution duration under [n], Hide/Show output toggle,
 // persistent Pyodide session, live Play-tab sync, Copy all, and Download .py.
-import { resetPythonSession, runPython, stopPython, type StatusPhase } from './pyrunner/client';
+import { resetPythonSession, runPython, stopPython, warmPython, type StatusPhase } from './pyrunner/client';
 
 const CODE_RULES: Record<string, Array<[string, RegExp, (display: string) => string]>> = {
   knn: [['k', /n_neighbors=\d+/, d => `n_neighbors=${d}`]],
@@ -22,21 +22,35 @@ const PY_TOKEN_RE = /(#[^\n]*|"""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\\n])*"|
 
 const escHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-export function highlightPython(code: string): string {
-  let out = '';
-  let last = 0;
-  for (const m of code.matchAll(PY_TOKEN_RE)) {
-    const idx = m.index ?? 0;
-    if (idx > last) out += escHtml(code.slice(last, idx));
-    const tok = m[0];
-    if (tok.startsWith('#')) out += `<span class="c">${escHtml(tok)}</span>`;
-    else if (tok.startsWith('"') || tok.startsWith("'")) out += `<span class="s">${escHtml(tok)}</span>`;
-    else if (/^\d/.test(tok)) out += `<span class="n">${tok}</span>`;
-    else out += `<span class="k">${tok}</span>`;
-    last = idx + tok.length;
+export function highlightPython(code: string, underlineToken?: string | null): string {
+  const tokenStart = underlineToken ? code.indexOf(underlineToken) : -1;
+  const tokenEnd = tokenStart >= 0 && underlineToken ? tokenStart + underlineToken.length : -1;
+
+  const paintChunk = (chunk: string): string => {
+    let out = '';
+    let last = 0;
+    for (const m of chunk.matchAll(PY_TOKEN_RE)) {
+      const idx = m.index ?? 0;
+      if (idx > last) out += escHtml(chunk.slice(last, idx));
+      const tok = m[0];
+      if (tok.startsWith('#')) out += `<span class="c">${escHtml(tok)}</span>`;
+      else if (tok.startsWith('"') || tok.startsWith("'")) out += `<span class="s">${escHtml(tok)}</span>`;
+      else if (/^\d/.test(tok)) out += `<span class="n">${tok}</span>`;
+      else out += `<span class="k">${tok}</span>`;
+      last = idx + tok.length;
+    }
+    if (last < chunk.length) out += escHtml(chunk.slice(last));
+    return out;
+  };
+
+  if (tokenStart >= 0 && tokenEnd > tokenStart) {
+    return (
+      paintChunk(code.slice(0, tokenStart))
+      + `<span class="try-target">${paintChunk(code.slice(tokenStart, tokenEnd))}</span>`
+      + paintChunk(code.slice(tokenEnd))
+    );
   }
-  if (last < code.length) out += escHtml(code.slice(last));
-  return out;
+  return paintChunk(code);
 }
 
 function showToast(msg: string) {
@@ -55,6 +69,7 @@ interface CellHandle {
   pre: HTMLElement | null;
   orig: string;
   cur: string;
+  tryToken: string;
   countEl: HTMLElement | null;
   durEl: HTMLElement | null;
   playBtn: HTMLButtonElement | null;
@@ -93,6 +108,8 @@ export function initCodeTabs() {
 
     const labels = {
       boot: wrap.dataset.pyBoot ?? 'Starting Python…',
+      warming: wrap.dataset.pyWarming ?? 'Warming Python…',
+      ready: wrap.dataset.pyReady ?? 'Python ready',
       pkgs: wrap.dataset.pyPkgs ?? 'Loading {p}…',
       running: wrap.dataset.pyRunning ?? 'Running…',
       runningCell: wrap.dataset.nbRunningCell ?? 'Running cell {n}/{total}…',
@@ -134,6 +151,7 @@ export function initCodeTabs() {
       const pre = el.querySelector<HTMLElement>('[data-code-pre]');
       const ta = el.querySelector<HTMLTextAreaElement>('[data-code-ta]');
       const orig = pre?.dataset.rawCode ?? ta?.value ?? '';
+      const tryToken = el.dataset.tryToken ?? '';
       const countEl = el.querySelector<HTMLElement>('[data-cell-count]');
       const durEl = el.querySelector<HTMLElement>('[data-cell-dur]');
       const playBtn = el.querySelector<HTMLButtonElement>('[data-run-cell]');
@@ -147,7 +165,7 @@ export function initCodeTabs() {
       const stderrEl = el.querySelector<HTMLElement>('[data-cell-stderr]');
 
       const handle: CellHandle = {
-        index, el, secEl, ta, pre, orig, cur: orig,
+        index, el, secEl, ta, pre, orig, cur: orig, tryToken,
         countEl, durEl, playBtn, outBox, outBody, outLabel, toggleOutBtn,
         stdoutEl, htmlEl, plotsEl, stderrEl,
         resize() {
@@ -161,7 +179,7 @@ export function initCodeTabs() {
         render(code: string) {
           handle.cur = code;
           if (ta && ta.value !== code) ta.value = code;
-          if (pre) pre.innerHTML = highlightPython(code) + (code.endsWith('\n') ? ' ' : '\n');
+          if (pre) pre.innerHTML = highlightPython(code, handle.tryToken || null) + (code.endsWith('\n') ? ' ' : '\n');
           handle.resize();
         },
         setOutCollapsed(collapsed: boolean) {
@@ -284,6 +302,7 @@ export function initCodeTabs() {
       if (cell.plotsEl) { cell.plotsEl.replaceChildren(); cell.plotsEl.hidden = true; }
       if (cell.stderrEl) { cell.stderrEl.textContent = ''; cell.stderrEl.hidden = true; }
 
+      try { localStorage.setItem('mlv-py-used', '1'); } catch { /* ignore */ }
       setStatus(labels.runningCell.replace('{n}', String(cell.index + 1)).replace('{total}', String(cells.length)));
 
       const onStatus = (phase: StatusPhase, detail?: string) => {
@@ -445,12 +464,75 @@ export function initCodeTabs() {
         s.classList.remove('done', 'err', 'running');
         const st = s.querySelector('[data-sec-status]');
         if (st) st.textContent = '';
-        setSectionOpen(s, false);
+        setSectionOpen(s, true);
       }
       if (syncBadge) syncBadge.hidden = true;
       resetPythonSession();
       setStatus(labels.hint);
     });
+
+    // Interactive "Try this" jump buttons: open section, underline target token, scroll, focus & select
+    wrap.querySelectorAll<HTMLButtonElement>('[data-try-jump]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.dataset.targetCell);
+        const token = btn.dataset.targetToken ?? '';
+        const target = cells.find(c => c.index === idx);
+        if (!target) return;
+        setSectionOpen(target.secEl, true);
+        if (token) {
+          target.tryToken = token;
+          target.render(target.cur);
+        }
+        cells.forEach(c => c.el.classList.remove('try-focus'));
+        target.el.classList.add('try-focus');
+        setTimeout(() => target.el.classList.remove('try-focus'), 2200);
+        target.el.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+        if (target.ta) {
+          target.ta.focus();
+          const pos = token ? target.cur.indexOf(token) : -1;
+          if (pos >= 0 && token) {
+            target.ta.setSelectionRange(pos, pos + token.length);
+          }
+        }
+      });
+    });
+
+    // Gentle background Pyodide warmup when opening Code tab or for repeat Python users
+    if (!unsupported) {
+      let warmStarted = false;
+      const triggerWarm = (markUsed: boolean) => {
+        if (markUsed) {
+          try { localStorage.setItem('mlv-py-used', '1'); } catch { /* ignore */ }
+        }
+        if (warmStarted) return;
+        warmStarted = true;
+        warmPython({ packages, datasets, baseUrl }, state => {
+          if (busy) return;
+          if (state === 'warming') setStatus(`⚡ ${labels.warming}`);
+          else setStatus(`✓ ${labels.ready} · ${labels.hint}`);
+        });
+      };
+
+      const onTabChange = (ev: Event) => {
+        if (!wrap.isConnected) {
+          window.removeEventListener('mlv:tabchange', onTabChange);
+          return;
+        }
+        const step = (ev as CustomEvent<{ step?: number }>).detail?.step;
+        if (step === 3) triggerWarm(true);
+      };
+      window.addEventListener('mlv:tabchange', onTabChange);
+
+      if (/[#&]step=3(?:&|$)/.test(window.location.hash)) {
+        triggerWarm(true);
+      } else {
+        try {
+          if (localStorage.getItem('mlv-py-used') === '1') {
+            setTimeout(() => { if (wrap.isConnected) triggerWarm(false); }, 1200);
+          }
+        } catch { /* ignore */ }
+      }
+    }
 
     const combinedCode = () =>
       cells.map((c, i) => `# %% Cell ${i + 1}\n${c.cur}`).join('\n\n') + '\n';

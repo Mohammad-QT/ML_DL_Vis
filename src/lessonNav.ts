@@ -62,6 +62,7 @@ export function initLessonTabs(): () => void {
     });
     cards.forEach((c, j) => c.classList.toggle('on', j === step));
     lit(cards[step]);
+    window.dispatchEvent(new CustomEvent('mlv:tabchange', { detail: { step } }));
 
     if (cards[step]?.querySelector('canvas')) {
       requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));

@@ -103,6 +103,88 @@ function toText(src: string | string[] | undefined): string {
   return Array.isArray(src) ? src.join('') : src;
 }
 
+export interface TryTarget {
+  text: string;
+  cellIndex: number;
+  token: string | null;
+  line: number | null;
+}
+
+const KNOWN_TRY_TOKENS = [
+  'StandardScaler', 'OneHotEncoder', 'PolynomialFeatures', 'KNeighborsClassifier', 'LogisticRegression',
+  'early_stopping_rounds', 'feature_importances_', 'support_vectors_', 'learning_rate', 'min_support',
+  'n_estimators', 'n_neighbors', 'random_state', 'n_components', 'n_clusters', 'drop_first',
+  'statistics_', 'max_depth', 'test_size', 'n_splits', 'strategy', 'support_', 'epsilon',
+  'theta_', 'degree', 'kernel', 'gamma', 'alpha', 'var_', 'sc_y', 'eps', 'describe', 'head', 'tail',
+];
+
+const escRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+function extractCandidateTokens(prompt: string): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  const add = (tok: string) => {
+    const clean = tok.trim();
+    if (!clean || seen.has(clean)) return;
+    seen.add(clean);
+    out.push(clean);
+  };
+  for (const m of prompt.matchAll(/\b([A-Za-z_][A-Za-z0-9_]*)\s*=\s*[^,)\s;]+/g)) {
+    add(m[1]);
+  }
+  for (const tok of KNOWN_TRY_TOKENS) {
+    if (new RegExp(`\\b${escRe(tok)}\\b`).test(prompt)) add(tok);
+  }
+  for (const m of prompt.matchAll(/\b([A-Za-z][A-Za-z0-9_]*_[A-Za-z0-9_]*|[A-Z][a-z]+[A-Z][A-Za-z0-9]*)\b/g)) {
+    add(m[1]);
+  }
+  return out;
+}
+
+export function matchTryTargets(colabTry: string[], nb: ParsedNotebook): TryTarget[] {
+  const codeCells = nb.cells.filter((c): c is Extract<NbCell, { type: 'code' }> => c.type === 'code');
+  if (!colabTry.length || !codeCells.length) return [];
+
+  const coreIndices = new Set(nb.sections.filter(s => s.kind === 'core').flatMap(s => s.codeIndices));
+  const ordered = [
+    ...codeCells.filter(c => coreIndices.has(c.codeIndex)),
+    ...codeCells.filter(c => !coreIndices.has(c.codeIndex) && c.codeIndex > 0),
+    ...codeCells.filter(c => !coreIndices.has(c.codeIndex) && c.codeIndex === 0),
+  ];
+
+  const fallbackCell = ordered[0];
+  const fallbackLineIdx = fallbackCell.source.split('\n').findIndex(l => /=|\.fit\(|print\(/.test(l));
+
+  return colabTry.map(text => {
+    const candidates = extractCandidateTokens(text);
+    for (const tok of candidates) {
+      const argRe = new RegExp(`\\b${escRe(tok)}(?:\\s*=\\s*[^,)\\n]+)?`);
+      for (const cell of ordered) {
+        const lines = cell.source.split('\n');
+        for (let li = 0; li < lines.length; li++) {
+          const line = lines[li];
+          if (line.trim().startsWith('#')) continue;
+          const m = line.match(argRe);
+          if (m) {
+            return {
+              text,
+              cellIndex: cell.codeIndex,
+              token: m[0].trim(),
+              line: li + 1,
+            };
+          }
+        }
+      }
+    }
+    return {
+      text,
+      cellIndex: fallbackCell.codeIndex,
+      token: null,
+      line: fallbackLineIdx >= 0 ? fallbackLineIdx + 1 : 1,
+    };
+  });
+}
+
 export function loadLessonNotebook(lessonKey: string): ParsedNotebook {
   const lesson = findLesson(lessonKey);
   const preset = getPyPreset(lessonKey);
