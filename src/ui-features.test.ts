@@ -431,3 +431,23 @@ describe('Lesson tab scroll reset and language-switch state preservation', () =>
     expect(arLink.href.endsWith('?a=knn&b=svm#step=2&q=1')).toBe(true);
   });
 });
+
+describe('Compare page Back to lesson and Next lesson navigation', () => {
+  it('passes ?from= from lesson Compare CTAs and ships lesson-nav-map on Compare pages', () => {
+    const knn = readPage('learn/3-classification/knn/');
+    expect(knn.querySelector('a[href*="compare/?"]')?.getAttribute('href')).toContain('from=3/knn');
+
+    const svr = readPage('learn/2-regression/svr/');
+    expect(svr.querySelector('a[href*="compare/?"]')?.getAttribute('href')).toContain('from=2/svr');
+
+    for (const p of ['compare/', 'ar/compare/']) {
+      const cmp = readPage(p);
+      expect(cmp.querySelector('#cmp-lesson-nav'), `${p} nav`).toBeTruthy();
+      expect(cmp.querySelector('#cmp-back'), `${p} back`).toBeTruthy();
+      expect(cmp.querySelector('#cmp-next'), `${p} next`).toBeTruthy();
+      const map = JSON.parse(cmp.querySelector('#lesson-nav-map')!.textContent!) as Record<string, { backHref: string; nextHref?: string }>;
+      expect(map['3/knn'].backHref).toContain('#step=3');
+      expect(map['3/knn'].nextHref).toContain('3-classification/svm/');
+    }
+  });
+});
