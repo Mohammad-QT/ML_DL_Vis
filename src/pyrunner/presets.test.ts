@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, describe, expect, inject, it } from 'vitest';
+import { afterEach, describe, expect, inject, it, vi } from 'vitest';
 import { KEYS } from '../course';
+import * as pyClient from './client';
 import { initCodeTabs } from '../codeSync';
 import { loadLessonNotebook, matchTryTargets } from './notebook';
 import { PY_PRESETS } from './presets';
@@ -11,7 +12,10 @@ const ALLOWED_PACKAGES = new Set(['numpy', 'pandas', 'scikit-learn', 'matplotlib
 const siteDir = inject('siteDir');
 const readPage = (path: string) => new DOMParser().parseFromString(readFileSync(join(siteDir, path, 'index.html'), 'utf8'), 'text/html');
 
-afterEach(() => document.body.replaceChildren());
+afterEach(() => {
+  document.body.replaceChildren();
+  vi.restoreAllMocks();
+});
 
 describe('PY_PRESETS and loadLessonNotebook', () => {
   it('covers every single lesson key in course order', () => {
@@ -64,10 +68,26 @@ describe('built Colab-style Code tab and runner assets', () => {
     expect(readPage('ar/learn/2-regression/svr/').querySelector('.nb-sec[data-kind="core"]')).toBeTruthy();
 
     const knnNb = loadLessonNotebook('3/knn');
-    const targets = matchTryTargets(['Compare n_neighbors=1 with n_neighbors=25 on train vs test accuracy.'], knnNb);
-    expect(targets).toHaveLength(1);
-    expect(targets[0].token).toContain('n_neighbors');
-    expect(targets[0].line).toBeGreaterThanOrEqual(1);
+    const targets = matchTryTargets([
+      'Remove StandardScaler and re-run — see how body mass overwhelms bill length.',
+      'Compare n_neighbors=1 with n_neighbors=25 on train vs test accuracy.',
+    ], knnNb);
+    expect(targets).toHaveLength(2);
+    expect(targets[0].patch).toBeTruthy();
+    expect(targets[0].patch!.replace).not.toContain('fit_transform(');
+    expect(targets[0].patch!.replace).toContain('X_train_s = X_train');
+    expect(targets[0].patch!.replace).toContain('X_test_s = X_test');
+    expect(targets[1].token).toContain('n_neighbors');
+    expect(targets[1].patch?.label).toBe('n_neighbors=1');
+    expect(targets[1].line).toBeGreaterThanOrEqual(1);
+
+    // No duplicate text-only "Try it yourself" / "Try this" notebook sections remain
+    for (const key of ['3/knn', '2/svr', '1/scaling', '10/boost']) {
+      const nb = loadLessonNotebook(key);
+      const dupes = nb.sections.filter(s => s.codeIndices.length === 0 && /^(\d+\.\s*)?try (it yourself|this)\b/i.test(s.title));
+      expect(dupes, `${key} duplicate try sections`).toEqual([]);
+    }
+    expect(knnPage.querySelector('.try-card-title')?.textContent).not.toMatch(/colab/i);
   });
 
   it('shows TensorFlow note instead of Run buttons on 8/cnn while still showing its notebook cells', () => {
@@ -216,5 +236,56 @@ describe('initCodeTabs collapsible step boxes and multi-cell interactions', () =
     expect(lb.hidden).toBe(false);
     lbClose.click();
     expect(lb.hidden).toBe(true);
+  });
+
+  it('captures Before/After snapshots, renders stacked plot overlay, and switches Before/After/Overlay/Flip', async () => {
+    const page = readPage('learn/3-classification/knn/');
+    document.body.replaceChildren(...page.body.childNodes);
+
+    const runSpy = vi.spyOn(pyClient, 'runPython')
+      .mockResolvedValueOnce({ stdout: 'acc: 0.98', html: '', stderr: '', plots: ['AAAA'], error: null, durationMs: 120 })
+      .mockResolvedValueOnce({ stdout: 'acc: 0.72', html: '', stderr: '', plots: ['BBBB'], error: null, durationMs: 110 });
+
+    initCodeTabs();
+    const wrap = document.querySelector<HTMLElement>('[data-code-wrap]')!;
+    const cell0 = wrap.querySelector<HTMLElement>('[data-nb-cell="0"]')!;
+    const play0 = cell0.querySelector<HTMLButtonElement>('[data-run-cell="0"]')!;
+    const baBar = cell0.querySelector<HTMLElement>('[data-cell-ba]')!;
+    const stdout = cell0.querySelector<HTMLElement>('[data-cell-stdout]')!;
+
+    // First run -> baseline only (Before/After bar still hidden)
+    play0.click();
+    await new Promise(r => setTimeout(r, 20));
+    expect(runSpy).toHaveBeenCalledTimes(1);
+    expect(baBar.hidden).toBe(true);
+    expect(stdout.textContent).toBe('acc: 0.98');
+
+    // Second run -> Before/After bar appears with stacked plot overlay
+    play0.click();
+    await new Promise(r => setTimeout(r, 20));
+    expect(runSpy).toHaveBeenCalledTimes(2);
+    expect(baBar.hidden).toBe(false);
+    expect(stdout.textContent).toBe('acc: 0.72');
+    const stage = cell0.querySelector<HTMLElement>('.ba-plot-stage')!;
+    expect(stage).toBeTruthy();
+    expect(stage.dataset.mode).toBe('after');
+    expect(stage.querySelector('.ba-layer.before')).toBeTruthy();
+    expect(stage.querySelector('.ba-layer.after')).toBeTruthy();
+
+    // Switch to Before
+    baBar.querySelector<HTMLButtonElement>('[data-ba-mode="before"]')!.click();
+    expect(cell0.querySelector<HTMLElement>('.ba-plot-stage')!.dataset.mode).toBe('before');
+    expect(stdout.textContent).toBe('acc: 0.98');
+
+    // Switch to Overlay
+    baBar.querySelector<HTMLButtonElement>('[data-ba-mode="overlay"]')!.click();
+    expect(cell0.querySelector<HTMLElement>('.ba-plot-stage')!.dataset.mode).toBe('overlay');
+
+    // Flip button switches between Before and After
+    baBar.querySelector<HTMLButtonElement>('[data-ba-flip]')!.click();
+    expect(cell0.querySelector<HTMLElement>('.ba-plot-stage')!.dataset.mode).toBe('before');
+    cell0.querySelector<HTMLButtonElement>('[data-ba-flip-overlay]')!.click();
+    expect(cell0.querySelector<HTMLElement>('.ba-plot-stage')!.dataset.mode).toBe('after');
+    expect(stdout.textContent).toBe('acc: 0.72');
   });
 });

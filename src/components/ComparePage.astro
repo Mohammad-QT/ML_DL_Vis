@@ -6,14 +6,25 @@ import CsvUpload from './CsvUpload.astro';
 import Dock from './Dock.astro';
 import BottomSheet from './BottomSheet.astro';
 import { ICON } from '../ui/icons';
-import { common, type Lang } from '../i18n/ui';
+import { common, fill, href, lesson as lessonUi, type Lang } from '../i18n/ui';
 import { compare } from '../i18n/pages';
+import { LESSONS, lessonName, nextLesson } from '../course';
 
 interface Props { lang: Lang }
 const { lang } = Astro.props;
 const t = { ...common[lang], ...compare[lang] };
 const strings = Object.fromEntries(Object.keys(t).filter(k => /^(m_|s_|rs_|p_|v_|c_|e_|cls_|sb_|ov_|train|test|flip|copied)/.test(k)).map(k => [k, t[k as keyof typeof t]]));
 const json = JSON.stringify(strings).replace(/</g, '\\u003c');
+const lessonNavMap = Object.fromEntries(LESSONS.map(l => {
+  const nxt = nextLesson(l.key);
+  return [l.key, {
+    backHref: `${href(lang, l.path)}#step=3`,
+    backLabel: fill(common[lang].back_to_lesson, { m: lessonName(lang, l) }),
+    nextHref: nxt ? href(lang, nxt.path) : undefined,
+    nextLabel: nxt ? fill(lessonUi[lang].next, { m: lessonName(lang, nxt) }) : undefined,
+  }];
+}));
+const lessonNavJson = JSON.stringify(lessonNavMap).replace(/</g, '\\u003c');
 const presets = ['moons', 'blobs', 'circles', 'xor'] as const;
 const regPresets = ['curve', 'line', 'steps', 'sine', 'outliers'] as const;
 const sides = [{ key: 'a', label: t.algo_a }, { key: 'b', label: t.algo_b }];
@@ -98,6 +109,11 @@ const sides = [{ key: 'a', label: t.algo_a }, { key: 'b', label: t.algo_b }];
   <p class="hint muted" data-task="reg" hidden><span class="on-mouse">{t.hint_add_reg}</span><span class="on-touch">{t.hint_tap_reg}</span></p>
   <p class="hint muted swipe">{t.swipe}</p>
 
+  <nav class="cmp-lesson-nav navrow" id="cmp-lesson-nav" hidden aria-label={common[lang].nav_course}>
+    <a class="btn ghost" id="cmp-back"><span class="arr" aria-hidden="true">←</span> <span data-lbl></span></a>
+    <a class="btn hl" id="cmp-next" hidden><span data-lbl></span> <span class="arr" aria-hidden="true">→</span></a>
+  </nav>
+
   <Dock label={t.page_title}>
     <div class="dk-row">
       {sides.map((s, i) => (
@@ -127,6 +143,7 @@ const sides = [{ key: 'a', label: t.algo_a }, { key: 'b', label: t.algo_b }];
     <div data-slot="verdict"></div>
   </BottomSheet>
   <script type="application/json" id="strings" set:html={json} />
+  <script type="application/json" id="lesson-nav-map" set:html={lessonNavJson} />
 </Base>
 
 <style>
@@ -189,6 +206,8 @@ const sides = [{ key: 'a', label: t.algo_a }, { key: 'b', label: t.algo_b }];
   .vmark { width: 10px; align-self: stretch; border-radius: 9px; background: var(--hl); flex: none; }
   #verdict :global(p + p) { margin-top: 6px; color: var(--muted); font-size: 16px; }
   .hint { font-size: 14px; margin-top: 12px; }
+  .cmp-lesson-nav { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin-top: 22px; }
+  .cmp-lesson-nav[hidden], .cmp-lesson-nav a[hidden] { display: none; }
   @media (max-width: 900px) {
     .head { grid-template-columns: 1fr; gap: 10px; } h1 { font-size: 42px; }
     .duel { grid-template-columns: minmax(0, 1fr); } .mid { flex-direction: row; padding: 0; justify-content: center; }
@@ -295,7 +314,33 @@ const sides = [{ key: 'a', label: t.algo_a }, { key: 'b', label: t.algo_b }];
   type Key = 'a' | 'b';
   interface Side { key: Key; el: HTMLElement; paramEl: HTMLElement; shapeEl: HTMLElement; name: string; params: Params; board: Board | RegBoard; tr: number | null; te: number | null }
   const q = new URLSearchParams(location.search);
+  const fromParam = q.get('from');
   let task: Task = q.get('task') === 'reg' ? 'reg' : 'cls';
+
+  const navMapRaw = document.getElementById('lesson-nav-map')?.textContent;
+  if (fromParam && navMapRaw) {
+    try {
+      const navMap = JSON.parse(navMapRaw) as Record<string, { backHref: string; backLabel: string; nextHref?: string; nextLabel?: string }>;
+      const entry = navMap[fromParam];
+      if (entry) {
+        const nav = document.getElementById('cmp-lesson-nav');
+        const back = document.getElementById('cmp-back') as HTMLAnchorElement | null;
+        const next = document.getElementById('cmp-next') as HTMLAnchorElement | null;
+        if (back) {
+          back.href = entry.backHref;
+          const lbl = back.querySelector('[data-lbl]');
+          if (lbl) lbl.textContent = entry.backLabel;
+        }
+        if (next && entry.nextHref && entry.nextLabel) {
+          next.href = entry.nextHref;
+          const lbl = next.querySelector('[data-lbl]');
+          if (lbl) lbl.textContent = entry.nextLabel;
+          next.hidden = false;
+        }
+        if (nav) nav.hidden = false;
+      }
+    } catch { /* ignore invalid nav map */ }
+  }
   let store: Store | RegStore;
   let ovl: OverlayBoard;
   let cls: Label = 0;
@@ -437,7 +482,10 @@ const sides = [{ key: 'a', label: t.algo_a }, { key: 'b', label: t.algo_b }];
       `<tr class="${s.el.classList.contains('lead') ? 'lead' : ''}"><th><span class="tagAB sm">${s.key.toUpperCase()}</span> ${S[`m_${s.name}`]}</th><td>${show(s.tr)}</td><td>${show(s.te)}</td></tr>`).join('')}</tbody></table>`;
   }
 
-  function syncUrl() { history.replaceState(null, '', `?a=${sides.a.name}&b=${sides.b.name}${task === 'reg' ? '&task=reg' : ''}`); }
+  function syncUrl() {
+    const fromPart = fromParam ? `&from=${encodeURIComponent(fromParam)}` : '';
+    history.replaceState(null, '', `?a=${sides.a.name}&b=${sides.b.name}${task === 'reg' ? '&task=reg' : ''}${fromPart}`);
+  }
 
   /** The class being added: the desktop pair of buttons and the phone's one-tap toggle show the same thing. */
   function setCls(c: Label) {

@@ -68,6 +68,12 @@ const arSteps = [
   data-hide-out={c.nb_hide_out}
   data-show-out={c.nb_show_out}
   data-plot-zoom={c.plot_zoom}
+  data-ba-before={c.ba_before}
+  data-ba-after={c.ba_after}
+  data-ba-overlay={c.ba_overlay}
+  data-ba-flip={c.ba_flip}
+  data-try-apply={c.try_apply}
+  data-try-restore={c.try_restore}
 >
   <div class="nb-toolbar">
     {!nb.unsupported ? (
@@ -169,16 +175,30 @@ const arSteps = [
                 {cellTargets.length > 0 && (
                   <div class="cell-try-hint" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
                     {cellTargets.map(tgt => (
-                      <button
-                        type="button"
-                        class="cell-try-chip"
-                        data-try-jump
-                        data-target-cell={tgt.cellIndex}
-                        data-target-token={tgt.token ?? ''}
-                      >
-                        <span class="try-star" aria-hidden="true">★</span>
-                        <span class="try-txt">{tgt.text}</span>
-                      </button>
+                      <div class="cell-try-item">
+                        <button
+                          type="button"
+                          class="cell-try-chip"
+                          data-try-jump
+                          data-target-cell={tgt.cellIndex}
+                          data-target-token={tgt.token ?? ''}
+                        >
+                          <span class="try-star" aria-hidden="true">★</span>
+                          <span class="try-txt">{tgt.text}</span>
+                          {tgt.tip && <code class="try-tip" dir="ltr">{tgt.tip}</code>}
+                        </button>
+                        {!nb.unsupported && tgt.patch && (
+                          <button
+                            type="button"
+                            class="chip try-apply-btn"
+                            data-try-apply
+                            data-target-cell={tgt.cellIndex}
+                            data-patch-find={tgt.patch.find}
+                            data-patch-replace={tgt.patch.replace}
+                            data-apply-label={`▶ ${c.try_apply}: ${tgt.patch.label}`}
+                          >▶ {c.try_apply}: {tgt.patch.label}</button>
+                        )}
+                      </div>
                     ))}
                   </div>
                 )}
@@ -198,6 +218,12 @@ const arSteps = [
                 <div class="cell-out" data-cell-out hidden aria-live="polite">
                   <div class="cell-out-bar">
                     <span class="out-lbl mono" data-cell-out-label>{c.py_out_h}</span>
+                    <div class="ba-bar" data-cell-ba hidden role="group" aria-label={`${c.ba_before} / ${c.ba_after}`}>
+                      <button type="button" class="ba-btn" data-ba-mode="before">{c.ba_before}</button>
+                      <button type="button" class="ba-btn on" data-ba-mode="after">{c.ba_after}</button>
+                      <button type="button" class="ba-btn" data-ba-mode="overlay" hidden>{c.ba_overlay}</button>
+                      <button type="button" class="ba-btn flip" data-ba-flip title={c.ba_flip}>⇄ {c.ba_flip}</button>
+                    </div>
                     <span class="cb-sp"></span>
                     <button type="button" class="chip small-chip" data-cell-toggle-out>{c.nb_hide_out}</button>
                     <button type="button" class="chip small-chip" data-cell-clear>{c.clear_out}</button>
@@ -220,19 +246,38 @@ const arSteps = [
 
   {tryTargets.length > 0 && (
     <div class="colab-try">
-      <span class="label">{c.colab_try_h}</span>
+      <div class="try-card-head">
+        <span class="try-card-title"><span class="try-star" aria-hidden="true">★</span> {c.colab_try_h}</span>
+        <span class="try-card-sub">{c.try_sub}</span>
+      </div>
       <div class="try-list">
         {tryTargets.map(tgt => (
-          <button
-            type="button"
-            class="try-jump-row"
-            data-try-jump
-            data-target-cell={tgt.cellIndex}
-            data-target-token={tgt.token ?? ''}
-          >
-            <span class="try-jump-text">{tgt.text}</span>
-            <span class="try-jump-cta mono">{c.try_jump} <span class="arr" aria-hidden="true">→</span></span>
-          </button>
+          <div class="try-jump-row">
+            <div class="try-jump-info">
+              <span class="try-jump-text">{tgt.text}</span>
+              {tgt.tip && <code class="try-tip" dir="ltr">{tgt.tip}</code>}
+            </div>
+            <div class="try-jump-actions">
+              {!nb.unsupported && tgt.patch && (
+                <button
+                  type="button"
+                  class="chip try-apply-btn"
+                  data-try-apply
+                  data-target-cell={tgt.cellIndex}
+                  data-patch-find={tgt.patch.find}
+                  data-patch-replace={tgt.patch.replace}
+                  data-apply-label={`▶ ${c.try_apply}`}
+                >▶ {c.try_apply}</button>
+              )}
+              <button
+                type="button"
+                class="try-jump-cta mono"
+                data-try-jump
+                data-target-cell={tgt.cellIndex}
+                data-target-token={tgt.token ?? ''}
+              >{c.try_jump} <span class="arr" aria-hidden="true">→</span></button>
+            </div>
+          </div>
         ))}
       </div>
     </div>
@@ -276,7 +321,7 @@ const arSteps = [
   :global(html[dir="rtl"]) .py-status { font-family: var(--body); }
   .py-unsupported { width: 100%; background: color-mix(in srgb, var(--hl) 18%, var(--sheet)); border-inline-start: 4px solid var(--hl); border-radius: 10px; padding: 8px 12px; font-size: 14.5px; }
   .sync-pill { font: 600 12px var(--mono); color: var(--ok); background: rgba(15, 122, 78, .14); padding: 4px 10px; border-radius: 99px; }
-  .sync-pill[hidden], button[hidden], .nb-sec-body[hidden], .nb-dur[hidden], .cell-out[hidden], .cell-out-body[hidden], .py-stdout[hidden], .nb-html[hidden], .py-stderr[hidden], .py-plots[hidden], .explain-box[hidden], .plot-lb[hidden] { display: none; }
+  .sync-pill[hidden], button[hidden], .nb-sec-body[hidden], .nb-dur[hidden], .cell-out[hidden], .cell-out-body[hidden], .py-stdout[hidden], .nb-html[hidden], .py-stderr[hidden], .py-plots[hidden], .explain-box[hidden], .plot-lb[hidden], .ba-bar[hidden] { display: none; }
 
   .nb-intro { border: 1.5px solid var(--rule); border-radius: 14px; background: var(--paper); padding: 12px 16px; }
 
@@ -397,9 +442,10 @@ const arSteps = [
     border-color: var(--hl);
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--hl) 32%, transparent);
   }
-  .cell-try-hint { display: flex; flex-wrap: wrap; gap: 6px; }
+  .cell-try-hint { display: flex; flex-direction: column; gap: 6px; }
+  .cell-try-item { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   .cell-try-chip {
-    display: inline-flex; align-items: center; gap: 6px; text-align: start;
+    display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; text-align: start;
     border: 1.5px solid color-mix(in srgb, var(--hl) 55%, var(--rule));
     background: color-mix(in srgb, var(--hl) 12%, var(--sheet));
     color: var(--ink); border-radius: 10px; padding: 5px 10px;
@@ -408,20 +454,30 @@ const arSteps = [
   }
   .cell-try-chip:hover { border-color: var(--hl); background: color-mix(in srgb, var(--hl) 22%, var(--sheet)); }
   .try-star { color: var(--hl); font-weight: 700; flex: none; }
-  .try-list { display: grid; gap: 8px; margin-top: 8px; }
+  .try-tip { font: 500 11.5px var(--mono); background: var(--sheet); padding: 2px 6px; border-radius: 5px; border: 1px solid var(--rule); color: var(--ink); }
+  .try-apply-btn {
+    font-size: 12px; font-weight: 700; padding: 5px 10px; border-radius: 99px;
+    border-color: var(--hl); background: color-mix(in srgb, var(--hl) 24%, var(--sheet)); color: var(--ink);
+  }
+  .try-apply-btn:hover { background: var(--hl); color: #15202b; }
+  .try-apply-btn[data-applied="1"] { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 18%, var(--sheet)); }
+  .try-list { display: grid; gap: 9px; margin-top: 10px; }
   .try-jump-row {
     display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-    width: 100%; text-align: start; border: 1.5px solid var(--rule); border-radius: 11px;
-    background: var(--sheet); color: var(--ink); padding: 9px 12px;
-    font: 600 14px/1.4 var(--body); cursor: pointer;
-    transition: border-color .15s, transform .12s;
+    width: 100%; text-align: start; border: 1.5px solid var(--rule); border-radius: 12px;
+    background: var(--sheet); color: var(--ink); padding: 11px 14px;
+    font: 600 14px/1.4 var(--body);
   }
-  .try-jump-row:hover { border-color: var(--hl); transform: translateY(-1px); }
+  .try-jump-info { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; flex: 1 1 240px; min-width: 0; }
+  .try-jump-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .try-jump-cta {
+    border: 1.5px solid var(--rule); cursor: pointer;
     font-size: 12px; font-weight: 700; color: var(--ink);
-    background: color-mix(in srgb, var(--hl) 26%, var(--sheet));
-    padding: 3px 9px; border-radius: 99px; white-space: nowrap;
+    background: var(--paper);
+    padding: 5px 11px; border-radius: 99px; white-space: nowrap;
+    transition: border-color .15s, background-color .15s;
   }
+  .try-jump-cta:hover { border-color: var(--hl); background: color-mix(in srgb, var(--hl) 22%, var(--sheet)); }
   .code-ta {
     position: absolute; inset: 0; resize: none; background: transparent;
     color: transparent; caret-color: var(--hl); overflow-x: auto; overflow-y: hidden; outline: none;
@@ -429,11 +485,22 @@ const arSteps = [
   .code-ta::selection { background: rgba(125, 156, 255, .32); color: transparent; }
 
   .cell-out { border: 1px solid var(--rule); border-radius: 12px; background: var(--sheet); padding: 8px 12px; display: grid; gap: 8px; }
-  .cell-out-bar { display: flex; align-items: center; gap: 8px; }
+  .cell-out-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
   .out-lbl { font-size: 11.5px; color: var(--muted); font-weight: 600; }
+  .ba-bar { display: inline-flex; align-items: center; gap: 3px; padding: 2px; border: 1px solid var(--rule); border-radius: 99px; background: var(--paper); }
+  .ba-btn {
+    border: 0; background: none; color: var(--muted); font: 700 11.5px var(--body);
+    padding: 3px 9px; border-radius: 99px; cursor: pointer; transition: background-color .15s, color .15s;
+  }
+  .ba-btn:hover { color: var(--ink); }
+  .ba-btn.on { background: var(--ink); color: var(--sheet); }
+  .ba-btn.flip { background: color-mix(in srgb, var(--hl) 28%, var(--sheet)); color: var(--ink); }
+  .ba-btn.flip:hover { background: var(--hl); color: #15202b; }
   .small-chip { font-size: 11.5px; padding: 2px 9px; }
   .cell-out-body { display: grid; gap: 8px; }
   .py-stdout { margin: 0; font-size: 13px; background: var(--code-bg); color: var(--code-ink); padding: 10px 12px; border-radius: 8px; max-height: 280px; overflow: auto; white-space: pre; }
+  .py-stdout.is-before { border-inline-start: 4px solid var(--muted); opacity: .9; }
+  .py-stdout.is-after { border-inline-start: 4px solid var(--ok); }
   .py-stderr { margin: 0; font-size: 12.5px; background: color-mix(in srgb, var(--bad) 12%, var(--code-bg)); color: #ff9eb0; border: 1px solid var(--bad); padding: 10px 12px; border-radius: 8px; max-height: 240px; overflow: auto; white-space: pre-wrap; }
   .nb-html { overflow-x: auto; font-size: 12.5px; }
   .nb-html :global(table) { border-collapse: collapse; width: auto; min-width: 60%; background: var(--sheet); }
@@ -465,6 +532,33 @@ const arSteps = [
   }
   .py-plots :global(.plot-thumb:hover .plot-zoom-pill),
   .py-plots :global(.plot-thumb:focus-visible .plot-zoom-pill) { opacity: 1; }
+  .py-plots :global(.ba-plot-stage) {
+    position: relative; max-width: 760px; width: 100%; border-radius: 10px;
+    border: 1.5px solid var(--hl); overflow: hidden; background: #f6faf8;
+  }
+  .py-plots :global(.ba-layer) { display: block; width: 100%; }
+  .py-plots :global(.ba-layer.before) { position: relative; transition: opacity .22s ease; }
+  .py-plots :global(.ba-layer.after) { position: absolute; inset: 0; transition: opacity .22s ease; }
+  .py-plots :global(.ba-plot-stage[data-mode="after"] .ba-layer.before) { opacity: 0; pointer-events: none; }
+  .py-plots :global(.ba-plot-stage[data-mode="after"] .ba-layer.after) { opacity: 1; }
+  .py-plots :global(.ba-plot-stage[data-mode="before"] .ba-layer.before) { opacity: 1; }
+  .py-plots :global(.ba-plot-stage[data-mode="before"] .ba-layer.after) { opacity: 0; pointer-events: none; }
+  .py-plots :global(.ba-plot-stage[data-mode="overlay"] .ba-layer.before) { opacity: 1; }
+  .py-plots :global(.ba-plot-stage[data-mode="overlay"] .ba-layer.after) { opacity: .52; mix-blend-mode: multiply; }
+  .py-plots :global(.ba-tag) {
+    position: absolute; top: 8px; inset-inline-start: 8px; z-index: 4;
+    padding: 3px 9px; border-radius: 99px; font: 700 11.5px var(--body);
+    background: rgba(13, 22, 30, .84); color: #fff; pointer-events: none;
+  }
+  .py-plots :global(.ba-plot-stage[data-mode="after"] .ba-tag) { background: var(--ok); }
+  .py-plots :global(.ba-plot-stage[data-mode="overlay"] .ba-tag) { background: var(--hl); color: #15202b; }
+  .py-plots :global(.ba-flip-overlay) {
+    position: absolute; bottom: 10px; inset-inline-end: 10px; z-index: 5;
+    padding: 5px 11px; border-radius: 99px; border: 1.5px solid var(--ink);
+    background: var(--hl); color: #15202b; font: 700 12px var(--body); cursor: pointer;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, .28);
+  }
+  .py-plots :global(.ba-flip-overlay:hover) { filter: brightness(1.06); }
 
   .plot-lb {
     position: fixed; inset: 0; z-index: 90;
@@ -486,8 +580,17 @@ const arSteps = [
     width: auto; height: auto; border-radius: 10px; background: #f6faf8;
   }
 
-  .explain-box, .colab-try, .ar-guide { background: var(--paper); border-radius: 14px; padding: 12px 16px; font-size: 14.5px; line-height: 1.5; }
-  .explain-box ul, .colab-try ul, .ar-guide ul { list-style: disc; padding-inline-start: 20px; display: grid; gap: 6px; margin-top: 6px; }
+  .explain-box, .ar-guide { background: var(--paper); border-radius: 14px; padding: 12px 16px; font-size: 14.5px; line-height: 1.5; }
+  .explain-box ul, .ar-guide ul { list-style: disc; padding-inline-start: 20px; display: grid; gap: 6px; margin-top: 6px; }
+  .colab-try {
+    border: 1.5px solid color-mix(in srgb, var(--hl) 55%, var(--rule));
+    border-inline-start: 4px solid var(--hl);
+    background: color-mix(in srgb, var(--hl) 7%, var(--sheet));
+    border-radius: 14px; padding: 16px 18px; font-size: 14.5px; line-height: 1.5;
+  }
+  .try-card-head { display: grid; gap: 2px; }
+  .try-card-title { font: 750 17px/1.25 var(--display); color: var(--ink); display: flex; align-items: center; gap: 7px; }
+  .try-card-sub { font-size: 13.5px; color: var(--muted); }
   .ar-guide { border-inline-start: 4px solid var(--a); }
 
   @keyframes nb-spin { to { transform: rotate(360deg); } }
