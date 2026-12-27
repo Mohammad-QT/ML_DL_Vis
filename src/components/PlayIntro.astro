@@ -6,9 +6,10 @@ interface Props {
   lang: Lang;
   heading: string;
   play: { p: string; p_touch?: string; short?: string; short_touch?: string };
+  hasMissions?: boolean;
 }
 
-const { lang, heading, play } = Astro.props;
+const { lang, heading, play, hasMissions = false } = Astro.props;
 ---
 <div class="play-intro" data-play-intro>
   <div class="play-head">
@@ -20,14 +21,14 @@ const { lang, heading, play } = Astro.props;
         <p class="muted read play-short"><span class="on-mouse">{play.p}</span><span class="on-touch">{play.p_touch ?? play.p}</span></p>
       )}
     </div>
-    {play.short && (
+    {play.short && !hasMissions && (
       <button type="button" class="chip help-btn" data-play-help-btn aria-expanded="false">
         <span class="qmark" aria-hidden="true">?</span>
         <span>{lesson[lang].play_help}</span>
       </button>
     )}
   </div>
-  {play.short && (
+  {play.short && !hasMissions && (
     <div class="play-help-box" data-play-help-box hidden>
       <p class="muted"><span class="on-mouse">{play.p}</span><span class="on-touch">{play.p_touch ?? play.p}</span></p>
     </div>
