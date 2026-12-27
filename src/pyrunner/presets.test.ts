@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, inject, it } from 'vitest';
 import { KEYS } from '../course';
 import { initCodeTabs } from '../codeSync';
-import { loadLessonNotebook } from './notebook';
+import { loadLessonNotebook, matchTryTargets } from './notebook';
 import { PY_PRESETS } from './presets';
 
 const ALLOWED_PACKAGES = new Set(['numpy', 'pandas', 'scikit-learn', 'matplotlib', 'scipy', 'xgboost', 'mlxtend']);
@@ -39,7 +39,7 @@ describe('PY_PRESETS and loadLessonNotebook', () => {
 });
 
 describe('built Colab-style Code tab and runner assets', () => {
-  it('renders collapsible step boxes (closed by default), Core highlights, Run step, duration slot, and output toggle', () => {
+  it('renders open step boxes by default, Core highlights, Try-this jump targets, duration slot, and output toggle', () => {
     for (const path of [
       'learn/0-start/',
       'learn/3-classification/knn/',
@@ -49,15 +49,25 @@ describe('built Colab-style Code tab and runner assets', () => {
       const page = readPage(path);
       expect(page.querySelector('[data-run-all]'), `${path} run all`).toBeTruthy();
       expect(page.querySelector('[data-run-py]'), `${path} run cell 0`).toBeTruthy();
-      expect(page.querySelectorAll('.nb-sec[data-open="0"]').length, `${path} closed sections`).toBeGreaterThanOrEqual(1);
+      expect(page.querySelectorAll('.nb-sec[data-open="1"]').length, `${path} open sections`).toBeGreaterThanOrEqual(1);
+      expect(page.querySelectorAll('.nb-sec[data-open="0"]').length, `${path} no closed sections by default`).toBe(0);
       expect(page.querySelectorAll('[data-run-sec]').length, `${path} run step buttons`).toBeGreaterThanOrEqual(1);
       expect(page.querySelectorAll('[data-cell-dur]').length, `${path} duration slots`).toBeGreaterThanOrEqual(1);
       expect(page.querySelectorAll('[data-cell-toggle-out]').length, `${path} hide output buttons`).toBeGreaterThanOrEqual(1);
       expect(page.querySelectorAll('.nb-cell').length, `${path} cells`).toBeGreaterThanOrEqual(2);
       expect(page.querySelector('[data-py-unsupported]'), `${path} unsupported`).toBeNull();
     }
-    expect(readPage('learn/3-classification/knn/').querySelector('.nb-sec[data-kind="core"]')).toBeTruthy();
+    const knnPage = readPage('learn/3-classification/knn/');
+    expect(knnPage.querySelector('.nb-sec[data-kind="core"]')).toBeTruthy();
+    expect(knnPage.querySelectorAll('[data-try-jump]').length).toBeGreaterThanOrEqual(1);
+    expect(knnPage.querySelector('.cell-try-hint')).toBeTruthy();
     expect(readPage('ar/learn/2-regression/svr/').querySelector('.nb-sec[data-kind="core"]')).toBeTruthy();
+
+    const knnNb = loadLessonNotebook('3/knn');
+    const targets = matchTryTargets(['Compare n_neighbors=1 with n_neighbors=25 on train vs test accuracy.'], knnNb);
+    expect(targets).toHaveLength(1);
+    expect(targets[0].token).toContain('n_neighbors');
+    expect(targets[0].line).toBeGreaterThanOrEqual(1);
   });
 
   it('shows TensorFlow note instead of Run buttons on 8/cnn while still showing its notebook cells', () => {
@@ -79,7 +89,7 @@ describe('built Colab-style Code tab and runner assets', () => {
 });
 
 describe('initCodeTabs collapsible step boxes and multi-cell interactions', () => {
-  it('starts closed, expands/collapses, toggles output, auto-opens on Play paramchange, and resets cleanly', () => {
+  it('starts open, toggles sections, jumps & underlines Try-this targets, auto-opens on Play paramchange, and resets open', () => {
     const page = readPage('learn/3-classification/knn/');
     document.body.replaceChildren(...page.body.childNodes);
     initCodeTabs();
@@ -90,23 +100,23 @@ describe('initCodeTabs collapsible step boxes and multi-cell interactions', () =
     expect(sections.length).toBeGreaterThanOrEqual(3);
     expect(cells.length).toBeGreaterThanOrEqual(4);
 
-    // Every section starts closed
-    expect(sections.every(s => s.dataset.open === '0')).toBe(true);
+    // Every section starts open
+    expect(sections.every(s => s.dataset.open === '1')).toBe(true);
 
-    // Clicking a section toggle opens then closes it
+    // Clicking a section toggle closes then re-opens it
     const firstToggle = sections[0].querySelector<HTMLButtonElement>('[data-sec-toggle]')!;
     firstToggle.click();
-    expect(sections[0].dataset.open).toBe('1');
-    expect(sections[0].querySelector<HTMLElement>('[data-sec-body]')!.hidden).toBe(false);
-    firstToggle.click();
     expect(sections[0].dataset.open).toBe('0');
+    expect(sections[0].querySelector<HTMLElement>('[data-sec-body]')!.hidden).toBe(true);
+    firstToggle.click();
+    expect(sections[0].dataset.open).toBe('1');
 
-    // Expand all / Collapse all
+    // Collapse all / Expand all
     const toggleAll = wrap.querySelector<HTMLButtonElement>('[data-nb-toggle-all]')!;
     toggleAll.click();
-    expect(sections.every(s => s.dataset.open === '1')).toBe(true);
-    toggleAll.click();
     expect(sections.every(s => s.dataset.open === '0')).toBe(true);
+    toggleAll.click();
+    expect(sections.every(s => s.dataset.open === '1')).toBe(true);
 
     // Direct editing updates highlight pre
     const ta0 = cells[0].querySelector<HTMLTextAreaElement>('[data-code-ta]')!;
@@ -125,13 +135,28 @@ describe('initCodeTabs collapsible step boxes and multi-cell interactions', () =
     toggleOut.click();
     expect(outBody.hidden).toBe(false);
 
-    // Play-tab paramchange updates matching cell AND auto-opens its section
+    // Clicking a Try-this jump button opens its section, underlines target token, and selects it in textarea
+    const jumpBtn = [...wrap.querySelectorAll<HTMLButtonElement>('[data-try-jump]')].find(b => Boolean(b.dataset.targetToken))!;
+    const targetCellIdx = Number(jumpBtn.dataset.targetCell);
+    const targetToken = jumpBtn.dataset.targetToken!;
+    const targetCell = cells[targetCellIdx];
+    const targetSec = targetCell.closest<HTMLElement>('[data-nb-sec]')!;
+    targetSec.querySelector<HTMLButtonElement>('[data-sec-toggle]')!.click();
+    expect(targetSec.dataset.open).toBe('0');
+    jumpBtn.click();
+    expect(targetSec.dataset.open).toBe('1');
+    expect(targetCell.querySelector('.code-hl .try-target')?.textContent).toBe(targetToken);
+    const targetTa = targetCell.querySelector<HTMLTextAreaElement>('[data-code-ta]')!;
+    expect(targetTa.value.slice(targetTa.selectionStart, targetTa.selectionEnd)).toBe(targetToken);
+
+    // Play-tab paramchange updates matching cell AND keeps/auto-opens its section
     const knnCell = cells.find(c => /n_neighbors=\d+/.test(c.querySelector<HTMLTextAreaElement>('[data-code-ta]')?.value ?? ''))!;
     const knnSec = knnCell.closest<HTMLElement>('[data-nb-sec]')!;
     const knnTa = knnCell.querySelector<HTMLTextAreaElement>('[data-code-ta]')!;
     const knnOrig = knnTa.value;
     const badge = wrap.querySelector<HTMLElement>('[data-sync-badge]')!;
 
+    knnSec.querySelector<HTMLButtonElement>('[data-sec-toggle]')!.click();
     expect(knnSec.dataset.open).toBe('0');
     document.dispatchEvent(new CustomEvent('mlv:paramchange', {
       detail: { model: 'knn', paramName: 'k', display: '9' },
@@ -140,12 +165,12 @@ describe('initCodeTabs collapsible step boxes and multi-cell interactions', () =
     expect(knnSec.dataset.open).toBe('1');
     expect(badge.hidden).toBe(false);
 
-    // Reset restores every cell, hides sync badge, and closes all sections
+    // Reset restores every cell, hides sync badge, and keeps sections open
     wrap.querySelector<HTMLButtonElement>('[data-nb-reset]')!.click();
     expect(ta0.value).toBe(orig0);
     expect(knnTa.value).toBe(knnOrig);
     expect(badge.hidden).toBe(true);
-    expect(sections.every(s => s.dataset.open === '0')).toBe(true);
+    expect(sections.every(s => s.dataset.open === '1')).toBe(true);
   });
 
   it('opens plot lightbox on click, populates PNG download link, and closes on Escape / backdrop / close button', () => {
