@@ -65,7 +65,7 @@ const play = d.play;
   </LearnStep>
 
   <section class="sheet card" role="tabpanel">
-    <PlayIntro {lang} {play} heading={t.play_h} />
+    <PlayIntro {lang} {play} heading={t.play_h} hasMissions={Boolean(play.missions?.length)} />
     {ExtraDemo ? <ExtraDemo lang={lang} ui={d.ui} /> : multiple
       ? <MultiLinear ui={d.ui} />
       : <RegBoard lang={lang} model={model} preset={play.preset as never} seed={play.seed} missions={play.missions}
@@ -93,7 +93,6 @@ const play = d.play;
             <h3 class="display">{t.predict_h}</h3>
             <p class="muted read">{t.predict_p}</p>
             <div class="predict" data-kind="reg" data-preset={pr.preset} data-seed={pr.seed} data-correct={pr.answer}>
-              <div class="pdata"><RegBoard lang={lang} variant="figure" preset={pr.preset as never} seed={pr.seed} height="220px" /></div>
               <div class="opts">{pr.options.map((o, i) => (
                 <button class="opt" data-opt={i} aria-label={name(o)}>
                   <RegBoard lang={lang} model={o as RegModelName} variant="figure" preset={pr.preset as never} seed={pr.seed} height="150px" />
@@ -165,14 +164,13 @@ const play = d.play;
   .fb { margin-top: 8px; font-size: 16.5px; }
   .qz { margin-bottom: 18px; }
   .predict { margin-top: 14px; }
-  .pdata { border: 1.5px solid var(--rule); border-radius: 16px; padding: 8px; background: var(--sheet); max-width: 420px; }
   .opts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 14px; }
   .opt { text-align: start; border: 1.5px solid var(--rule); background: var(--sheet); color: var(--ink); border-radius: 14px; padding: 8px; font: 700 15px var(--body); cursor: pointer; box-shadow: 0 3px 0 var(--lift); transition: transform .12s; }
   .opt:hover { transform: translateY(-2px); }
   .opt .nm { display: block; min-height: 22px; padding: 8px 4px 0; visibility: hidden; }
   .opt .tag { font: 600 12px var(--mono); margin-inline-end: 6px; }
   .predict.done .opt { cursor: default; transform: none; }
-  .predict.done .opt .nm { visibility: visible; }
+  .predict.done .opt .nm, .opt.wrong .nm, .opt.right .nm { visibility: visible; }
   .opt.right { border-color: var(--ok); box-shadow: 0 3px 0 var(--ok); }
   .opt.wrong { border-color: var(--bad); box-shadow: 0 3px 0 var(--bad); }
   .opt.right .tag { color: var(--ok); } .opt.wrong .tag { color: var(--bad); }
@@ -212,23 +210,28 @@ const play = d.play;
     }));
   });
 
-  // predict the curve + retry with fresh dataset seed
+  // predict the curve: matches normal quiz feedback (no red X on unclicked choices); retry shuffles the dataset seed
   $$('.predict').forEach(box => {
     const fb = box.querySelector<HTMLElement>('[data-pfb]')!;
     const retry = box.querySelector<HTMLElement>('[data-retry]');
     const preset = (box.dataset.preset ?? 'curve') as RegPresetName;
     let seed = Number(box.dataset.seed ?? 3);
     box.querySelectorAll<HTMLElement>('.opt').forEach(b => b.addEventListener('click', () => {
-      if (box.classList.contains('done')) return;
-      box.classList.add('done');
+      const ok = Number(b.dataset.opt) === Number(box.dataset.correct);
       box.querySelectorAll<HTMLElement>('.opt').forEach(o => {
-        const right = Number(o.dataset.opt) === Number(box.dataset.correct);
-        o.classList.add(right ? 'right' : 'wrong');
-        o.querySelector('.tag')!.textContent = right ? '✓' : '✗';
+        o.classList.remove('right', 'wrong');
+        o.querySelector('.tag')!.textContent = '';
       });
-      fb.textContent = fb.dataset.why ?? '';
+      b.classList.add(ok ? 'right' : 'wrong');
+      b.querySelector('.tag')!.textContent = ok ? '✓' : '✗';
+      if (ok) {
+        box.classList.add('done');
+        fb.textContent = fb.dataset.why ?? '';
+        if (retry) retry.hidden = false;
+      } else {
+        fb.textContent = '';
+      }
       lit(fb);
-      if (retry) retry.hidden = false;
     }));
     retry?.addEventListener('click', () => {
       seed = (seed + 7) % 97 + 1;
@@ -237,8 +240,7 @@ const play = d.play;
       const canvases = [...box.querySelectorAll<HTMLCanvasElement>('canvas')];
       if (!canvases.length) return;
       const st = new RegStore(); st.preset(preset, seed); st.points.forEach(p => (p.test = false));
-      new RegBoard(canvases[0], st, { static: true }).setModel(null);
-      canvases.slice(1).forEach(cv => {
+      canvases.forEach(cv => {
         const cfg = JSON.parse(cv.dataset.config ?? '{}');
         const bd = new RegBoard(cv, st, { static: true });
         bd.setReg(fitReg(cfg.model as RegModelName, cfg.params ?? {}, st.points));
