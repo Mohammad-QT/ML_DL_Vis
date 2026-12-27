@@ -32,6 +32,7 @@ export interface BoardOptions {
   onRemove?(index: number): void;
   onHover?(p: { x: number; y: number } | null): void;
   onReadout?(info: ReadoutInfo | null): void;
+  onQueryChange?(p: { x: number; y: number } | null): void;
 }
 
 /** Read a CSS custom property from :root as an RGB triple (handles hex and rgba()). */
@@ -62,6 +63,7 @@ export class Board {
   private visible = true;
   private dirty = false;
   protected ghost: { x: number; y: number } | null = null;
+  protected query: { x: number; y: number } | null = null;
   /** True while the cursor is driven by the keyboard (arrow keys), so subclasses can draw a visible marker. */
   protected kbActive = false;
   protected showInternals: boolean;
@@ -122,9 +124,19 @@ export class Board {
     if (!this.colors) this.readColors();
     this.renderField();
     this.draw();
+    if (!this.ghost && this.query) this.notifyReadout(this.query);
   }
 
   setGhost(g: { x: number; y: number } | null): void { this.ghost = g; this.draw(); }
+
+  setQuery(q: { x: number; y: number } | null): void {
+    this.query = q;
+    this.draw();
+    this.notifyReadout(this.ghost ?? this.query);
+    this.opts.onQueryChange?.(q);
+  }
+
+  getQuery(): { x: number; y: number } | null { return this.query; }
 
   protected notifyReadout(g: { x: number; y: number } | null): void {
     if (!this.opts.onReadout) return;
@@ -144,7 +156,11 @@ export class Board {
     this.ghost = g;
     this.draw();
     this.opts.onHover?.(g);
-    this.notifyReadout(g);
+    this.notifyReadout(g ?? this.query);
+  }
+
+  private hitQuery(p: { x: number; y: number }): boolean {
+    return Boolean(this.query && this.W && this.H && Math.hypot((this.query.x - p.x) * this.W, (this.query.y - p.y) * this.H) <= 13);
   }
 
   private hitPoint(p: { x: number; y: number }): number {
@@ -172,11 +188,18 @@ export class Board {
     let down: { id: number; x: number; y: number; holding: boolean; timer: number } | null = null;
 
     let mouseDown = false;
-    let dragIdx = -1, dragged = false, dragOrigin = { x: 0, y: 0 };
+    let dragIdx = -1, dragQuery = false, dragged = false, dragOrigin = { x: 0, y: 0 };
     c.addEventListener('pointerdown', e => {
       if (e.pointerType === 'mouse') {
         if (e.button !== 0) return;
         const p = this.pos(e);
+        if (this.hitQuery(p)) {
+          if (e.altKey) { this.setQuery(null); return; }
+          dragQuery = true; dragged = false; dragOrigin = { x: e.clientX, y: e.clientY };
+          c.style.cursor = 'grabbing';
+          try { c.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+          return;
+        }
         const hit = (this.opts.onMove || this.opts.onRemove) ? this.hitPoint(p) : -1;
         if (hit >= 0 && e.altKey && this.opts.onRemove) { this.opts.onRemove(hit); return; }
         if (hit >= 0 && this.opts.onMove) {
@@ -196,6 +219,19 @@ export class Board {
     c.addEventListener('pointermove', e => {
       if (e.pointerType === 'mouse') {
         const p = this.pos(e);
+        if (dragQuery) {
+          if (!dragged && Math.hypot(e.clientX - dragOrigin.x, e.clientY - dragOrigin.y) > 2) {
+            dragged = true;
+            this.opts.onDragStart?.();
+          }
+          if (dragged) {
+            this.query = { x: clamp(p.x), y: clamp(p.y) };
+            this.draw();
+            this.notifyReadout(this.query);
+            this.opts.onQueryChange?.(this.query);
+          }
+          return;
+        }
         if (dragIdx >= 0 && this.opts.onMove) {
           if (!dragged && Math.hypot(e.clientX - dragOrigin.x, e.clientY - dragOrigin.y) > 2) {
             dragged = true;
@@ -205,7 +241,9 @@ export class Board {
           this.hover(p);
           return;
         }
-        if (this.opts.onMove || this.opts.onRemove) c.style.cursor = this.hitPoint(p) >= 0 ? 'grab' : 'crosshair';
+        if (this.opts.onMove || this.opts.onRemove || this.query) {
+          c.style.cursor = (this.hitQuery(p) || this.hitPoint(p) >= 0) ? 'grab' : 'crosshair';
+        }
         this.hover(p); kb.x = clamp(this.ghost!.x); kb.y = clamp(this.ghost!.y);
         return;
       }
@@ -223,9 +261,14 @@ export class Board {
     };
     c.addEventListener('pointerup', e => {
       if (e.pointerType === 'mouse') {
+        if (dragQuery) {
+          dragQuery = false; dragged = false;
+          c.style.cursor = (this.hitQuery(this.pos(e)) || this.hitPoint(this.pos(e)) >= 0) ? 'grab' : 'crosshair';
+          return;
+        }
         if (dragIdx >= 0) {
           dragIdx = -1; dragged = false;
-          c.style.cursor = this.hitPoint(this.pos(e)) >= 0 ? 'grab' : 'crosshair';
+          c.style.cursor = (this.hitQuery(this.pos(e)) || this.hitPoint(this.pos(e)) >= 0) ? 'grab' : 'crosshair';
           return;
         }
         if (mouseDown && e.button === 0) this.opts.onAdd?.(this.pos(e), e);
@@ -235,10 +278,11 @@ export class Board {
       end(e, true);
     });
     c.addEventListener('pointercancel', e => {
+      if (dragQuery) { dragQuery = false; dragged = false; c.style.cursor = 'crosshair'; }
       if (dragIdx >= 0) { dragIdx = -1; dragged = false; c.style.cursor = 'crosshair'; }
       end(e, false);
     });
-    c.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && dragIdx < 0) this.hover(null); });
+    c.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && dragIdx < 0 && !dragQuery) this.hover(null); });
     // Keyboard: Tab to the board, arrows move a cursor (Shift = bigger steps), Enter or Space adds a point (Shift = other class).
     c.tabIndex = 0;
     const kb = { x: 0.5, y: 0.5 };
@@ -259,8 +303,10 @@ export class Board {
     });
     c.addEventListener('contextmenu', e => {
       if (down) { e.preventDefault(); return; }
+      const p = this.pos(e);
+      if (this.hitQuery(p)) { e.preventDefault(); this.setQuery(null); return; }
       if (this.opts.onRemove) {
-        const hit = this.hitPoint(this.pos(e));
+        const hit = this.hitPoint(p);
         if (hit >= 0) { e.preventDefault(); this.opts.onRemove(hit); }
       }
     });
@@ -367,11 +413,12 @@ export class Board {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.drawUnder();
     const R = opts.dot ?? 5;
-    if (ghost && model?.neighbours && !opts.static) {
+    const focusPt = ghost ?? this.query;
+    if (focusPt && model?.neighbours && !opts.static) {
       ctx.lineWidth = 1.4;
-      for (const p of model.neighbours(ghost.x, ghost.y)) {
+      for (const p of model.neighbours(focusPt.x, focusPt.y)) {
         ctx.strokeStyle = rgb(p.c ? colors.b : colors.a, 0.6);
-        ctx.beginPath(); ctx.moveTo(ghost.x * W, ghost.y * H); ctx.lineTo(p.x * W, p.y * H); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(focusPt.x * W, focusPt.y * H); ctx.lineTo(p.x * W, p.y * H); ctx.stroke();
       }
     }
     if (this.showInternals && ghost && model?.gamma && !opts.static) {
@@ -392,6 +439,17 @@ export class Board {
       ctx.arc(p.x * W, p.y * H, p.test ? R - 0.5 : R, 0, 7);
       if (p.test) { ctx.fillStyle = rgb(colors.sheet); ctx.fill(); ctx.lineWidth = 2.2; ctx.strokeStyle = rgb(col); ctx.stroke(); }
       else { ctx.fillStyle = rgb(col); ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = rgb(colors.sheet); ctx.stroke(); }
+    }
+    if (this.query && !opts.static) {
+      const qx = this.query.x * W, qy = this.query.y * H;
+      const fillCol = model ? rgb(model.predict(this.query.x, this.query.y) > 0.5 ? colors.b : colors.a) : '#94a3b8';
+      ctx.beginPath(); ctx.arc(qx, qy, 12, 0, Math.PI * 2);
+      ctx.setLineDash([4, 3]); ctx.lineWidth = 2.5; ctx.strokeStyle = 'rgba(148, 163, 184, 0.95)'; ctx.stroke(); ctx.setLineDash([]);
+      ctx.beginPath(); ctx.arc(qx, qy, 8.5, 0, Math.PI * 2);
+      ctx.fillStyle = fillCol; ctx.fill();
+      ctx.lineWidth = 2; ctx.strokeStyle = rgb(colors.sheet); ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.font = '700 11px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('?', qx, qy + 0.5);
     }
     if (ghost && model && !opts.static) {
       const c = model.predict(ghost.x, ghost.y) > 0.5;

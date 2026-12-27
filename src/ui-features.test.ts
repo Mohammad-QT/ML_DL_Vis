@@ -113,6 +113,8 @@ describe('PWA service worker generator & Pyodide worker syntax', () => {
   it('generates a valid versioned service worker with network-first navigation', () => {
     const src = swSource('/ML_DL_Vis/', 'abc123def456', ['/ML_DL_Vis/', '/ML_DL_Vis/pyodide-worker.js']);
     expect(src).toContain("const CACHE = 'mlv-abc123def456';");
+    expect(src).toContain("const PYODIDE_CACHE = 'mlv-pyodide-v0.27.5';");
+    expect(src).toContain('cdn.jsdelivr.net');
     expect(src).toContain('const BASE = "/ML_DL_Vis/";');
     expect(src).toContain('skipWaiting()');
     expect(src).toContain('clients.claim()');
@@ -293,37 +295,63 @@ describe('PWA update check button & green dot', () => {
   });
 });
 
-describe('PlayIntro help button & step-by-step mission track', () => {
-  it('renders top-right How to use button (collapsed) and toggles it cleanly', () => {
+describe('PlayIntro help button, Spotlight Coach, K-NN query mode, and top-controls layout', () => {
+  it('renders Spotlight Coach without redundant help button on mission lessons, puts controls on top, and defaults K-NN to grey query mode', () => {
     for (const p of ['learn/2-regression/tree/', 'ar/learn/3-classification/knn/']) {
       const page = readPage(p);
       document.body.replaceChildren(...page.body.childNodes);
-      initPlayHelp();
 
-      const head = document.querySelector('.play-head')!;
-      const btn = head.querySelector<HTMLButtonElement>('[data-play-help-btn]')!;
-      const box = document.querySelector<HTMLElement>('[data-play-help-box]')!;
-      expect(btn, `${p} help button`).toBeTruthy();
-      expect(box.hidden, `${p} help collapsed`).toBe(true);
+      expect(document.querySelector('[data-play-help-btn]'), `${p} no redundant help btn`).toBeNull();
 
-      btn.click();
-      expect(box.hidden, `${p} help opened`).toBe(false);
-      expect(btn.getAttribute('aria-expanded')).toBe('true');
-
-      btn.click();
-      expect(box.hidden, `${p} help closed again`).toBe(true);
-      expect(btn.getAttribute('aria-expanded')).toBe('false');
-
-      // Step-by-step mission track sits above the board inside .boardwrap
       const wrap = document.querySelector<HTMLElement>('.boardwrap')!;
-      const missions = wrap.querySelector<HTMLElement>('[data-role="missions"]')!;
-      const play = wrap.querySelector<HTMLElement>('.play')!;
-      expect(Boolean(missions.compareDocumentPosition(play) & Node.DOCUMENT_POSITION_FOLLOWING), `${p} missions above play`).toBe(true);
-      const steps = [...missions.querySelectorAll<HTMLElement>('.m-step')];
-      expect(steps.length, `${p} mission steps`).toBeGreaterThanOrEqual(2);
-      expect(steps[0].classList.contains('active')).toBe(true);
-      expect(steps[1].classList.contains('upcoming')).toBe(true);
-      expect(missions.querySelectorAll('.m-arrow')).toHaveLength(steps.length - 1);
+      const coach = wrap.querySelector<HTMLElement>('[data-role="missions"]')!;
+      const ctrlBar = wrap.querySelector<HTMLElement>('.ctrl-bar')!;
+      const frame = wrap.querySelector<HTMLElement>('.frame')!;
+      const side = wrap.querySelector<HTMLElement>('.side')!;
+      expect(coach.classList.contains('coach-bar'), `${p} coach bar`).toBe(true);
+      expect(Boolean(coach.compareDocumentPosition(ctrlBar) & Node.DOCUMENT_POSITION_FOLLOWING), `${p} coach above controls`).toBe(true);
+      expect(Boolean(ctrlBar.compareDocumentPosition(frame) & Node.DOCUMENT_POSITION_FOLLOWING), `${p} controls above frame`).toBe(true);
+      expect(side.querySelector('.scores'), `${p} scores in side`).toBeTruthy();
+      expect(side.querySelector('.pbox'), `${p} slider moved out of side`).toBeNull();
+      expect(side.querySelector('.databox'), `${p} data moved out of side`).toBeNull();
+      expect(coach.querySelectorAll('.cdot').length, `${p} coach dots`).toBeGreaterThanOrEqual(2);
+      expect(coach.querySelector('[data-role="coach-prompt"]')?.textContent?.trim(), `${p} prompt text`).toBeTruthy();
+    }
+
+    const knn = readPage('learn/3-classification/knn/');
+    const qBtn = knn.querySelector<HTMLButtonElement>('[data-cls="query"]')!;
+    expect(qBtn).toBeTruthy();
+    expect(qBtn.classList.contains('on')).toBe(true);
+    expect(qBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(knn.querySelector('[data-cls="0"]')?.classList.contains('on')).toBe(false);
+    expect(knn.querySelector('.side [data-role="cm"]')).toBeTruthy();
+  });
+
+  it('keeps the How to use toggle on non-mission Play pages', () => {
+    const page = readPage('learn/1-data/missing/');
+    document.body.replaceChildren(...page.body.childNodes);
+    initPlayHelp();
+
+    const btn = document.querySelector<HTMLButtonElement>('[data-play-help-btn]')!;
+    const box = document.querySelector<HTMLElement>('[data-play-help-box]')!;
+    expect(btn).toBeTruthy();
+    expect(box.hidden).toBe(true);
+    btn.click();
+    expect(box.hidden).toBe(false);
+    expect(btn.getAttribute('aria-expanded')).toBe('true');
+    btn.click();
+    expect(box.hidden).toBe(true);
+  });
+});
+
+describe('Predict the line cleanup', () => {
+  it('removes the redundant data preview box and keeps unclicked options clean', () => {
+    for (const p of ['learn/3-classification/knn/', 'learn/2-regression/polynomial/']) {
+      const page = readPage(p);
+      const predict = page.querySelector<HTMLElement>('.predict')!;
+      expect(predict, `${p} predict`).toBeTruthy();
+      expect(predict.querySelector('.pdata'), `${p} no pdata`).toBeNull();
+      expect(predict.querySelectorAll('.opt')).toHaveLength(3);
     }
   });
 });

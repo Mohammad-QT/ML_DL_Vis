@@ -46,11 +46,12 @@ const log = !!spec?.log;
 const show = (v: number) => (log ? String(Number((10 ** v).toPrecision(2))) : String(v));
 const isSvm = model === 'svm' || model === 'ksvm';
 const isNb = model === 'nb';
+const isKnn = model === 'knn' && !challenge;
 const isTree = model === 'tree' && !challenge;
 const config = {
   model, params, preset, seed, variant, paramName, hints, cell, dot, tint, log, target: challenge?.target,
   labels: {
-    cls_a: t.cls_a, cls_b: t.cls_b,
+    cls_a: t.cls_a, cls_b: t.cls_b, cls_query: t.cls_query,
     diag_over: t.diag_over, diag_under: t.diag_under, diag_good: t.diag_good,
     cm_correct: t.cm_correct, cm_missed: t.cm_missed,
     cm_tp: t.cm_tp, cm_fp: t.cm_fp, cm_fn: t.cm_fn, cm_tn: t.cm_tn,
@@ -65,28 +66,55 @@ const uid = `pg${Math.random().toString(36).slice(2, 8)}`;
 ) : (
   <div class="boardwrap" data-board-wrap>
     {!challenge && missions.length > 0 && (
-      <div class="missions" data-role="missions" data-all-done={t.mission_all_done}>
-        <div class="m-head">
-          <span class="label">{t.missions_h}</span>
-          <span class="m-prog mono" data-role="mprog">0 / {missions.length}</span>
+      <div class="coach-bar" data-role="missions" data-step-tpl={t.coach_step} data-all-done={t.mission_all_done}>
+        <span class="coach-badge mono" data-role="mprog">{t.coach_step.replace('{n}', '1').replace('{total}', String(missions.length))}</span>
+        <div class="coach-text">
+          <b data-role="coach-prompt">{missions[0].text}</b>
+          <small class="coach-insight" data-role="coach-insight" hidden></small>
         </div>
-        <div class="m-track">
+        <div class="coach-dots" aria-hidden="true">
           {missions.map((m, i) => (
-            <>
-              {i > 0 && <span class="m-arrow arr" data-m-arrow={i - 1} aria-hidden="true">→</span>}
-              <div class:list={['m-step', i === 0 ? 'active' : 'upcoming']} data-mission={m.id} data-check={m.check} data-step-idx={i}>
-                <div class="m-top">
-                  <span class="mcheck" aria-hidden="true">{i + 1}</span>
-                  <span class="m-now" data-m-now hidden={i !== 0}>{t.mission_now}</span>
-                </div>
-                <div class="mbody"><b>{m.text}</b><small class="mdone" hidden>{m.done}</small></div>
-              </div>
-            </>
+            <span class:list={['cdot', { active: i === 0 }]} data-mission={m.id} data-check={m.check} data-text={m.text} data-done={m.done} data-step-idx={i}></span>
           ))}
         </div>
       </div>
     )}
     <div class="play pg" data-board data-config={JSON.stringify(config)}>
+      {!challenge && (
+        <div class="ctrl-bar">
+          {spec ? (
+            <div class="box pbox">
+              <label class="pctl" data-phone="param">
+                <span class="label"><span>{paramLabel ?? paramName}</span> <span class="sep">·</span> <b data-role="pval">{show(params[paramName])}</b></span>
+                <input type="range" data-role="param" min={spec.min} max={spec.max} step={spec.step} value={params[paramName]}>
+              </label>
+              <div class="hint" data-role="hint"></div>
+            </div>
+          ) : (
+            <div class="box pbox"><span class="hint">{t.p_none}</span></div>
+          )}
+          <div class="box clsbox">
+            <span class="label">{t.adding}</span>
+            <div class="chips">
+              {isKnn && <button class="chip on" data-cls="query" aria-pressed="true"><span class="swatch q"></span><span>{t.cls_query}</span></button>}
+              <button class:list={['chip', { on: !isKnn }]} data-cls="0" aria-pressed={isKnn ? 'false' : 'true'}><span class="swatch a"></span><span>{t.cls_a}</span></button>
+              <button class="chip" data-cls="1" aria-pressed="false"><span class="swatch b"></span><span>{t.cls_b}</span></button>
+            </div>
+          </div>
+          <div class="box databox" data-phone="data">
+            <span class="label">{t.data}</span>
+            <div class="chips">
+              {presets.map(p => <button class:list={['chip', { on: p === preset }]} data-preset={p}>{t[`d_${p}`]}</button>)}
+              <button class="chip act" data-role="resplit">{t.resplit}</button>
+              <button class="chip act" data-role="reset">{t.reset}</button>
+              <button class="chip act" data-role="clear">{t.clear}</button>
+              <button class="chip act" data-role="undo" disabled>{t.undo}</button>
+              <button class="chip" data-role="mistakes" aria-pressed="false">{t.show_mistakes}</button>
+              {isNb && <button class="chip" data-role="ovals" aria-pressed="true">{t.show_ovals}</button>}
+            </div>
+          </div>
+        </div>
+      )}
       <div class="frame">
         <canvas class="board" role="img" aria-label={t.board_label} style={`height:${height}`}></canvas>
         {challenge && (
@@ -107,7 +135,7 @@ const uid = `pg${Math.random().toString(36).slice(2, 8)}`;
           <div><small>{t.test}</small><div class="num" data-role="test">–</div></div>
           <div class="diag" data-role="diag" hidden></div>
         </div>
-        {spec && (
+        {challenge && spec && (
           <div class="box pbox">
             <label class="pctl" data-phone="param">
               <span class="label"><span>{paramLabel ?? paramName}</span> <span class="sep">·</span> <b data-role="pval">{show(params[paramName])}</b></span>
@@ -116,7 +144,7 @@ const uid = `pg${Math.random().toString(36).slice(2, 8)}`;
             <div class="hint" data-role="hint"></div>
           </div>
         )}
-        {!spec && <div class="box"><span class="hint">{t.p_none}</span></div>}
+        {challenge && !spec && <div class="box"><span class="hint">{t.p_none}</span></div>}
         {challenge && (
           <div class="box goal" data-role="goalbox">
             <span class="label">{t.goal}</span>
@@ -126,28 +154,13 @@ const uid = `pg${Math.random().toString(36).slice(2, 8)}`;
             <p class="win-prev" data-role="won" hidden>{t.win_before}</p>
           </div>
         )}
-        {!challenge && <>
-          <div class="box clsbox"><span class="label">{t.adding}</span><div class="chips">
-            <button class="chip on" data-cls="0" aria-pressed="true"><span class="swatch a"></span><span>{t.cls_a}</span></button>
-            <button class="chip" data-cls="1" aria-pressed="false"><span class="swatch b"></span><span>{t.cls_b}</span></button>
-          </div></div>
-          <div class="box databox" data-phone="data"><span class="label">{t.data}</span><div class="chips">
-            {presets.map(p => <button class:list={['chip', { on: p === preset }]} data-preset={p}>{t[`d_${p}`]}</button>)}
-            <button class="chip act" data-role="resplit">{t.resplit}</button>
-            <button class="chip act" data-role="reset">{t.reset}</button>
-            <button class="chip act" data-role="clear">{t.clear}</button>
-            <button class="chip act" data-role="undo" disabled>{t.undo}</button>
-          </div></div>
-          <div class="box"><div class="chips">
-            <button class="chip" data-role="mistakes" aria-pressed="false">{t.show_mistakes}</button>
-            {isNb && <button class="chip" data-role="ovals" aria-pressed="true">{t.show_ovals}</button>}
-          </div></div>
+        {!challenge && (
           <div class="box cm" data-role="cm" hidden>
             <span class="label">{t.cm_title}</span>
             <div class="cm-sum" data-role="cmsum"></div>
             <div class="cm-grid mono" data-role="cmgrid"></div>
           </div>
-        </>}
+        )}
         <p class="legend">
           <span class="swatch ring"></span><span>{t.legend_test}</span>
           {isSvm && <span> <span class="swatch sv"></span>{t.legend_sv}</span>}
@@ -156,7 +169,8 @@ const uid = `pg${Math.random().toString(36).slice(2, 8)}`;
       <Dock label={t.board_label.split('.')[0]}>
         {spec && <div class="dk-param" data-slot="param"></div>}
         <div class="dk-row">
-          {!challenge && <button type="button" class="dbtn grow flip" data-role="flip" aria-label={t.flip.replace('{c}', t.cls_a)} data-label={t.flip}><span class="swatch a"></span><span class="nm">{t.cls_a}</span></button>}
+          {!challenge && isKnn && <button type="button" class="dbtn grow flip" data-role="flip" aria-label={t.flip.replace('{c}', t.cls_query)} data-label={t.flip}><span class="swatch q"></span><span class="nm">{t.cls_query}</span></button>}
+          {!challenge && !isKnn && <button type="button" class="dbtn grow flip" data-role="flip" aria-label={t.flip.replace('{c}', t.cls_a)} data-label={t.flip}><span class="swatch a"></span><span class="nm">{t.cls_a}</span></button>}
           {challenge && <span class="grow"></span>}
           {!challenge && <button type="button" class="dbtn" data-role="undo" disabled aria-label={t.undo} title={t.undo}><Fragment set:html={ICON.undo} /></button>}
           <button type="button" class="dbtn" data-role="full" aria-pressed="false" aria-label={t.full} title={t.full} data-off={t.full_exit}><Fragment set:html={ICON.full} /></button>
@@ -176,8 +190,15 @@ const uid = `pg${Math.random().toString(36).slice(2, 8)}`;
 )}
 
 <style>
-  .boardwrap { margin-top: 16px; }
-  .play { display: grid; grid-template-columns: 1fr 258px; gap: 20px; align-items: start; }
+  .boardwrap { margin-top: 14px; }
+  .play { display: grid; grid-template-columns: 1fr 258px; gap: 12px 20px; align-items: start; }
+  .ctrl-bar { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: stretch; gap: 10px; }
+  .ctrl-bar .pbox { flex: 1 1 210px; min-width: 190px; }
+  .ctrl-bar .clsbox { flex: 0 1 auto; }
+  .ctrl-bar .databox { flex: 2 1 320px; }
+  .swatch.q { background: #94a3b8; border: 1.5px dashed var(--ink); }
+  .hint { font-size: 13px; line-height: 1.35; margin-top: 5px; color: var(--muted); }
+  .hint:empty { display: none; }
   .frame { position: relative; border: 1.5px solid var(--rule); border-radius: 16px; padding: 8px; background: var(--sheet); }
   .pctl { display: block; }
   .under { display: flex; justify-content: space-between; gap: 12px; font-size: 13.5px; color: var(--muted); padding: 10px 6px 2px; min-height: 34px; align-items: center; }
@@ -205,7 +226,6 @@ const uid = `pg${Math.random().toString(36).slice(2, 8)}`;
   @media (prefers-reduced-motion: reduce) { .goal.reached, .win-banner { animation: none; } }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .chip[aria-pressed="true"] { background: var(--ink); color: var(--sheet); border-color: var(--ink); }
-  .hint { font-size: 13.5px; line-height: 1.4; margin-top: 8px; min-height: 36px; color: var(--muted); }
   .legend { font-size: 12.5px; color: var(--muted); line-height: 1.4; }
   .swatch.sv { background: none; border: 2px solid var(--ink); margin-inline-start: 2px; }
   .cm-sum { font-size: 13px; font-weight: 700; margin-bottom: 6px; }
@@ -218,29 +238,41 @@ const uid = `pg${Math.random().toString(36).slice(2, 8)}`;
   .tv-head span { font-size: 13px; }
   .tv-svg :global(svg) { width: 100%; height: auto; display: block; direction: ltr; }
 
-  .missions { margin-bottom: 12px; background: var(--paper); border: 1.5px solid var(--rule); border-radius: 14px; padding: 11px 14px; }
-  .m-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-  .m-head .label { margin: 0; }
-  .m-prog { font-size: 12.5px; font-weight: 700; color: var(--muted); }
-  .m-prog.all { color: var(--ok); }
-  .m-track { display: flex; align-items: stretch; gap: 8px; margin-top: 8px; }
-  .m-arrow { align-self: center; font: 700 18px var(--mono); color: var(--muted); flex: none; transition: color .2s; }
-  .m-arrow.lit { color: var(--ok); }
-  .m-step { flex: 1 1 0; min-width: 0; border: 1.5px solid var(--rule); border-radius: 12px; background: var(--sheet); padding: 9px 11px; display: grid; gap: 5px; align-content: start; transition: border-color .2s, background-color .2s, opacity .2s; }
-  .m-step.active { border: 2px solid var(--hl); background: color-mix(in srgb, var(--hl) 10%, var(--sheet)); box-shadow: 0 3px 0 color-mix(in srgb, var(--hl) 32%, var(--lift)); }
-  .m-step.upcoming { opacity: .66; }
-  .m-step.done { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 10%, var(--sheet)); opacity: 1; }
-  .m-top { display: flex; align-items: center; gap: 8px; }
-  .mcheck { width: 22px; height: 22px; border: 1.8px solid var(--muted); border-radius: 6px; flex: none; display: grid; place-items: center; font: 700 12px var(--mono); color: var(--muted); transition: background-color .2s, border-color .2s, color .2s; }
-  .m-step.active .mcheck { background: var(--hl); border-color: var(--ink); color: #15202b; }
-  .m-step.done .mcheck { background: var(--ok); border-color: var(--ok); color: #fff; font-size: 0; }
-  .m-step.done .mcheck::after { content: '✓'; font-size: 13px; }
-  .m-now { font: 700 11px var(--body); color: var(--ink); background: color-mix(in srgb, var(--hl) 28%, var(--sheet)); padding: 1px 7px; border-radius: 99px; white-space: nowrap; }
-  .m-now[hidden], .mdone[hidden] { display: none; }
-  .m-step .mbody { display: grid; gap: 3px; font-size: 13.5px; line-height: 1.35; }
-  .m-step.done b { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 1.4px; }
-  .m-step .mdone { color: var(--ok); font-size: 12.5px; font-weight: 700; }
-  @media (max-width: 720px) { .m-track { flex-direction: column; gap: 6px; } .m-arrow { transform: rotate(90deg); } }
+  .coach-bar {
+    display: flex; align-items: center; gap: 12px; margin-bottom: 10px;
+    background: color-mix(in srgb, var(--hl) 9%, var(--sheet));
+    border: 1.5px solid var(--rule); border-inline-start: 4px solid var(--hl);
+    border-radius: 12px; padding: 9px 14px; transition: border-color .25s, background-color .25s;
+  }
+  .coach-bar.all-done {
+    border-inline-start-color: var(--ok);
+    border-color: color-mix(in srgb, var(--ok) 45%, var(--rule));
+    background: color-mix(in srgb, var(--ok) 11%, var(--sheet));
+  }
+  .coach-badge {
+    flex: none; font-size: 11.5px; font-weight: 700; padding: 3px 9px; border-radius: 99px;
+    background: var(--hl); color: #15202b; white-space: nowrap;
+  }
+  .coach-bar.all-done .coach-badge { background: var(--ok); color: #fff; }
+  .coach-text { flex: 1; min-width: 0; display: grid; gap: 2px; font-size: 14px; line-height: 1.35; }
+  .coach-insight { color: var(--ok); font-size: 12.5px; font-weight: 700; }
+  .coach-insight[hidden] { display: none; }
+  .coach-dots { display: flex; gap: 6px; flex: none; align-items: center; }
+  .cdot { width: 10px; height: 10px; border-radius: 50%; background: var(--rule); border: 1.5px solid var(--muted); transition: transform .2s, background-color .2s, border-color .2s; }
+  .cdot.active { background: var(--hl); border-color: var(--ink); transform: scale(1.22); }
+  .cdot.done { background: var(--ok); border-color: var(--ok); }
+  :global(.coach-glow) {
+    outline: 2.5px solid var(--hl) !important;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--hl) 28%, transparent) !important;
+    animation: coach-pulse 1.8s ease-in-out infinite;
+  }
+  @keyframes coach-pulse {
+    0%, 100% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--hl) 22%, transparent); }
+    50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--hl) 42%, transparent); }
+  }
+  @media (prefers-reduced-motion: reduce) { :global(.coach-glow) { animation: none; } }
+  @media (max-width: 640px) { .coach-bar { flex-wrap: wrap; gap: 8px; } .coach-dots { margin-inline-start: auto; } }
 
   @media (max-width: 860px) {
     .play { grid-template-columns: 1fr; }
@@ -322,7 +354,8 @@ const uid = `pg${Math.random().toString(36).slice(2, 8)}`;
     const $$ = (s: string) => [...root.querySelectorAll<HTMLElement>(s)];
     const model = cfg.model;
     const params = { ...cfg.params };
-    let cls: Label = 0;
+    const isKnnMode = model === 'knn' && cfg.target == null;
+    let mode: 'query' | Label = isKnnMode ? 'query' : 0;
     const storeKey = `mlv-beat-${model}`;
     const won = $('[data-role="won"]'), win = $('[data-role="win"]');
     const goalBox = $('[data-role="goalbox"]'), goalBar = $('[data-role="goalbar"]'), winBanner = $('[data-role="winbanner"]');
@@ -335,33 +368,44 @@ const uid = `pg${Math.random().toString(36).slice(2, 8)}`;
     const missionBox = missionWrap.querySelector<HTMLElement>('[data-role="missions"]');
     const missionEls = [...missionWrap.querySelectorAll<HTMLElement>('[data-mission]')];
     const mProg = missionWrap.querySelector<HTMLElement>('[data-role="mprog"]');
-    const syncMissions = () => {
+    const coachPrompt = missionWrap.querySelector<HTMLElement>('[data-role="coach-prompt"]');
+    const coachInsight = missionWrap.querySelector<HTMLElement>('[data-role="coach-insight"]');
+    const coachTarget = (rule: string): Element | null => {
+      if (rule.startsWith('param')) return root.querySelector('.pbox');
+      if (rule.startsWith('preset:')) return root.querySelector(`[data-preset="${rule.slice(7)}"]`);
+      if (rule === 'mistakes') return root.querySelector('[data-role="mistakes"]');
+      if (rule === 'add' || rule === 'drag') return root.querySelector('.frame');
+      return null;
+    };
+    const syncMissions = (lastDoneText?: string) => {
       if (!missionEls.length) return;
-      const doneCount = missionEls.filter(el => el.classList.contains('done')).length;
+      root.querySelectorAll('.coach-glow').forEach(el => el.classList.remove('coach-glow'));
       const nextIdx = missionEls.findIndex(el => !el.classList.contains('done'));
+      const allDone = nextIdx === -1;
       missionEls.forEach((el, i) => {
         const isDone = el.classList.contains('done');
-        const isActive = !isDone && i === nextIdx;
-        el.classList.toggle('active', isActive);
-        el.classList.toggle('upcoming', !isDone && !isActive);
-        const now = el.querySelector<HTMLElement>('[data-m-now]');
-        if (now) now.hidden = !isActive;
-        const arr = missionWrap.querySelector<HTMLElement>(`[data-m-arrow="${i}"]`);
-        if (arr) arr.classList.toggle('lit', isDone);
+        el.classList.toggle('active', !isDone && i === nextIdx);
       });
-      if (mProg) {
-        if (doneCount === missionEls.length) {
-          mProg.textContent = `✓ ${missionBox?.dataset.allDone ?? 'Done'}`;
-          mProg.classList.add('all');
-        } else {
-          mProg.textContent = `${doneCount} / ${missionEls.length}`;
-          mProg.classList.remove('all');
-        }
+      missionBox?.classList.toggle('all-done', allDone);
+      if (lastDoneText && coachInsight) {
+        coachInsight.textContent = `✓ ${lastDoneText}`;
+        coachInsight.hidden = false;
+      }
+      if (allDone) {
+        if (mProg) mProg.textContent = `✓ ${missionBox?.dataset.allDone ?? 'Done'}`;
+        if (coachPrompt) coachPrompt.textContent = missionBox?.dataset.allDone ?? 'Done';
+      } else {
+        const active = missionEls[nextIdx];
+        const tpl = missionBox?.dataset.stepTpl ?? 'Step {n}/{total}';
+        if (mProg) mProg.textContent = tpl.replace('{n}', String(nextIdx + 1)).replace('{total}', String(missionEls.length));
+        if (coachPrompt) coachPrompt.textContent = active.dataset.text ?? '';
+        const target = coachTarget(active.dataset.check ?? '');
+        target?.classList.add('coach-glow');
       }
     };
     syncMissions();
     const checkMission = (event: string) => {
-      let changed = false;
+      let lastDone: string | undefined;
       for (const el of missionEls) {
         if (el.classList.contains('done')) continue;
         const rule = el.dataset.check ?? '';
@@ -377,12 +421,10 @@ const uid = `pg${Math.random().toString(36).slice(2, 8)}`;
         }
         if (hit) {
           el.classList.add('done');
-          const d = el.querySelector<HTMLElement>('.mdone');
-          if (d) d.hidden = false;
-          changed = true;
+          lastDone = el.dataset.done;
         }
       }
-      if (changed) syncMissions();
+      if (lastDone !== undefined) syncMissions(lastDone);
     };
 
     const readoutEl = $('[data-role="readout"]');
@@ -402,7 +444,13 @@ const uid = `pg${Math.random().toString(36).slice(2, 8)}`;
       ...style,
       showOvals: model === 'nb',
       onAdd: cfg.target != null ? undefined : (p, e) => {
-        undo.push(store.add(p.x, p.y, (e.shiftKey ? 1 - cls : cls) as Label));
+        if (mode === 'query' && !e.shiftKey) {
+          board.setQuery(p);
+          checkMission('add');
+          return;
+        }
+        const label = (e.shiftKey ? (mode === 'query' ? 0 : 1 - mode) : mode) as Label;
+        undo.push(store.add(p.x, p.y, label));
         syncUndo();
         checkMission('add');
       },
@@ -508,18 +556,28 @@ const uid = `pg${Math.random().toString(36).slice(2, 8)}`;
 
     if (cfg.target != null) { store.preset(cfg.preset, cfg.seed); continue; }
     const flip = $('[data-role="flip"]');
-    const setCls = (c: Label) => {
-      cls = c;
-      $$('[data-cls]').forEach(x => { const on = Number(x.dataset.cls) === c; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
-      const name = $(`[data-cls="${c}"] span:not(.swatch)`)!.textContent!;
+    const setCls = (val: 'query' | Label) => {
+      mode = val;
+      $$('[data-cls]').forEach(x => {
+        const on = x.dataset.cls === String(val);
+        x.classList.toggle('on', on);
+        x.setAttribute('aria-pressed', String(on));
+      });
+      const name = $(`[data-cls="${val}"] span:not(.swatch)`)?.textContent ?? '';
       if (flip) {
-        flip.querySelector('.swatch')!.className = `swatch ${c ? 'b' : 'a'}`;
+        flip.querySelector('.swatch')!.className = `swatch ${val === 'query' ? 'q' : val ? 'b' : 'a'}`;
         flip.querySelector('.nm')!.textContent = name;
         flip.setAttribute('aria-label', flip.dataset.label!.replace('{c}', name));
       }
     };
-    $$('[data-cls]').forEach(b => b.addEventListener('click', () => setCls(Number(b.dataset.cls) as Label)));
-    flip?.addEventListener('click', () => setCls((1 - cls) as Label));
+    $$('[data-cls]').forEach(b => b.addEventListener('click', () => {
+      const raw = b.dataset.cls!;
+      setCls(raw === 'query' ? 'query' : (Number(raw) as Label));
+    }));
+    flip?.addEventListener('click', () => {
+      if (isKnnMode) setCls(mode === 'query' ? 0 : mode === 0 ? 1 : 'query');
+      else setCls((1 - (mode === 'query' ? 0 : mode)) as Label);
+    });
     $$('[data-preset]').forEach(b => b.addEventListener('click', () => {
       const name = b.dataset.preset!;
       if (!isPreset(name)) return;
@@ -529,11 +587,13 @@ const uid = `pg${Math.random().toString(36).slice(2, 8)}`;
     }));
     $$('[data-role="reset"]').forEach(b => b.addEventListener('click', () => {
       store.reset();
+      if (isKnnMode) board.setQuery({ x: 0.52, y: 0.48 });
       $$('[data-preset]').forEach(x => x.classList.toggle('on', x.dataset.preset === store.presetName));
     }));
     $$('[data-role="resplit"]').forEach(b => b.addEventListener('click', () => store.resplit()));
     $$('[data-role="clear"]').forEach(b => b.addEventListener('click', () => {
       store.clear();
+      if (isKnnMode) board.setQuery(null);
       $$('[data-preset]').forEach(x => x.classList.remove('on'));
     }));
     const mistakesBtn = $('[data-role="mistakes"]');
@@ -551,5 +611,6 @@ const uid = `pg${Math.random().toString(36).slice(2, 8)}`;
     });
 
     store.preset(cfg.preset, cfg.seed);
+    if (isKnnMode) board.setQuery({ x: 0.52, y: 0.48 });
   }
 </script>

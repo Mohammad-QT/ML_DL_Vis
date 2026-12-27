@@ -4,6 +4,7 @@ const PYODIDE_BASE = 'https://cdn.jsdelivr.net/pyodide/v0.27.5/full/';
 const RAW_DATASET_PREFIX = 'https://raw.githubusercontent.com/Mohammad-QT/ML_DL_Vis/main/datasets/';
 
 let pyodide = null;
+let warmupPromise = null;
 const loadedPkgs = new Set();
 const loadedFiles = new Set();
 
@@ -167,9 +168,40 @@ async function ensurePackages(pkgs) {
   return note;
 }
 
+async function preimportLoaded() {
+  const mods = [];
+  if (loadedPkgs.has('numpy')) mods.push('numpy');
+  if (loadedPkgs.has('pandas')) mods.push('pandas');
+  if (loadedPkgs.has('matplotlib')) mods.push('matplotlib', 'matplotlib.pyplot');
+  if (loadedPkgs.has('scikit-learn')) mods.push('sklearn');
+  if (!mods.length) return;
+  try {
+    await pyodide.runPythonAsync(mods.map(m => `try:\n    import ${m}\nexcept Exception:\n    pass`).join('\n'));
+  } catch { /* ignore warmup import errors */ }
+}
+
 self.onmessage = async (event) => {
   const msg = event.data;
   if (!msg) return;
+
+  if (msg.type === 'warmup') {
+    if (!warmupPromise) {
+      warmupPromise = (async () => {
+        try {
+          await ensurePyodide();
+          await ensureDatasets(msg.datasets, '', msg.baseUrl);
+          await ensurePackages(msg.packages);
+          await preimportLoaded();
+        } catch {
+          /* silent background warmup failure; real run surfaces errors */
+        } finally {
+          warmupPromise = null;
+        }
+        self.postMessage({ type: 'warmed' });
+      })();
+    }
+    return;
+  }
 
   if (msg.type === 'reset') {
     if (pyodide) {
@@ -183,6 +215,7 @@ self.onmessage = async (event) => {
   if (msg.type !== 'run') return;
   const started = Date.now();
   try {
+    if (warmupPromise) await warmupPromise;
     await ensurePyodide();
     const rawCode = String(msg.code || '');
     const magicNotes = [];
