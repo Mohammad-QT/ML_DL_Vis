@@ -269,6 +269,43 @@ describe('Learn playback on built lesson pages', () => {
     expect(detailed.querySelectorAll('.deeper-grid .dp-card')).toHaveLength(3);
   });
 
+  it('mounts Video mode with click-to-load youtube-nocookie iframe, EN/AR toggle, and #view=video deep link', async () => {
+    const en = await mount('knn', 'en');
+    const enVideo = en.root.querySelector<HTMLElement>('[data-learn-video]')!;
+    expect(enVideo.hidden).toBe(true);
+
+    en.radios[2].click();
+    expect(enVideo.hidden).toBe(false);
+    expect(en.simple.hidden).toBe(true);
+    expect(en.detailed.hidden).toBe(true);
+    expect(enVideo.querySelector('iframe')).toBeNull();
+
+    enVideo.querySelector<HTMLButtonElement>('[data-video-play]')!.click();
+    const iframe = enVideo.querySelector('iframe')!;
+    expect(iframe).toBeTruthy();
+    expect(iframe.src).toContain('youtube-nocookie.com/embed/HVXime0nQeI');
+
+    // Switching away tears down the iframe so audio stops immediately
+    en.radios[0].click();
+    expect(enVideo.querySelector('iframe')).toBeNull();
+
+    // Arabic page exposes both Arabic and animated English toggles
+    mounted.pop()!();
+    window.history.replaceState(null, '', '/ar/learn/3-classification/knn/#view=video');
+    const ar = await mount('knn', 'ar');
+    const arVideo = ar.root.querySelector<HTMLElement>('[data-learn-video]')!;
+    expect(arVideo.hidden).toBe(false);
+    const arBtn = arVideo.querySelector<HTMLButtonElement>('[data-vlang="ar"]')!;
+    const enBtn = arVideo.querySelector<HTMLButtonElement>('[data-vlang="en"]')!;
+    expect(arBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(enBtn.getAttribute('aria-pressed')).toBe('false');
+    enBtn.click();
+    expect(enBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(arVideo.querySelector<HTMLAnchorElement>('[data-video-ext]')!.href).toContain('HVXime0nQeI');
+    expect(arVideo.querySelector<HTMLElement>('[data-video-dub]')!.hidden).toBe(false);
+    window.history.replaceState(null, '', '/');
+  });
+
   it.each(Object.keys(paths) as (keyof typeof paths)[])('mounts all four %s frames in English and Arabic', async id => {
     for (const lang of ['en', 'ar'] as const) {
       const { active, dots, radios, simple, svg, steps } = await mount(id, lang);
@@ -277,7 +314,7 @@ describe('Learn playback on built lesson pages', () => {
       expect(svg.getAttribute('direction')).toBe('ltr');
       expect(svg.getAttribute('viewBox')).toBe('0 0 400 300');
       expect(svg.querySelectorAll('text').length).toBeGreaterThan(0);
-      expect(radios.map(radio => radio.textContent)).toEqual([learn[lang].simple, learn[lang].detailed]);
+      expect(radios.map(radio => radio.textContent)).toEqual([learn[lang].simple, learn[lang].detailed, learn[lang].video]);
       expect(dots).toHaveLength(4);
       expect(steps).toHaveLength(4);
       for (const [i, dot] of dots.entries()) {
