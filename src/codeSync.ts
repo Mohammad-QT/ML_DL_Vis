@@ -53,6 +53,67 @@ export function highlightPython(code: string, underlineToken?: string | null): s
   return paintChunk(code);
 }
 
+export interface MetricReading {
+  label: string;
+  value: number;
+  unit: '%' | '';
+  lowerIsBetter: boolean;
+}
+
+export interface MetricComparison {
+  label: string;
+  before: number;
+  after: number;
+  delta: number;
+  unit: '%' | '';
+  verdict: 'better' | 'worse' | 'same';
+  lowerIsBetter: boolean;
+}
+
+const HIGHER_METRIC_RE = /\b(accuracy|acc|r2|r²|f1(?:-score)?|auc|roc|score|precision|recall)\b[^\d-]{0,18}(-?\d+(?:\.\d+)?)\s*(%)?/i;
+const LOWER_METRIC_RE = /\b(mae|rmse|mse|loss|error)\b[^\d-]{0,18}(-?\d+(?:\.\d+)?)\s*(%)?/i;
+
+export function extractMetricScore(stdout: string): MetricReading | null {
+  const lines = stdout.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  if (!lines.length) return null;
+  const rank = (line: string) => (/\b(test|val|cv|validation)\b/i.test(line) ? 2 : /\btrain\b/i.test(line) ? 0 : 1);
+  const candidates: Array<{ score: number; reading: MetricReading }> = [];
+  for (const line of lines) {
+    const hm = line.match(HIGHER_METRIC_RE);
+    if (hm) {
+      candidates.push({
+        score: rank(line),
+        reading: { label: hm[1], value: Number(hm[2]), unit: hm[3] === '%' ? '%' : '', lowerIsBetter: false },
+      });
+      continue;
+    }
+    const lm = line.match(LOWER_METRIC_RE);
+    if (lm) {
+      candidates.push({
+        score: rank(line),
+        reading: { label: lm[1], value: Number(lm[2]), unit: lm[3] === '%' ? '%' : '', lowerIsBetter: true },
+      });
+    }
+  }
+  if (!candidates.length) return null;
+  candidates.sort((a, b) => b.score - a.score);
+  return candidates[0].reading;
+}
+
+export function compareExperimentMetrics(beforeStdout: string, afterStdout: string): MetricComparison | null {
+  const before = extractMetricScore(beforeStdout);
+  const after = extractMetricScore(afterStdout);
+  if (!before || !after || before.unit !== after.unit) return null;
+  const delta = Number((after.value - before.value).toFixed(4));
+  const eps = after.unit === '%' ? 0.5 : 0.005;
+  const verdict: MetricComparison['verdict'] = Math.abs(delta) < eps
+    ? 'same'
+    : after.lowerIsBetter
+      ? (delta < 0 ? 'better' : 'worse')
+      : (delta > 0 ? 'better' : 'worse');
+  return { label: after.label, before: before.value, after: after.value, delta, unit: after.unit, verdict, lowerIsBetter: after.lowerIsBetter };
+}
+
 function showToast(msg: string) {
   const toast = document.getElementById('toast');
   if (!toast) return;
@@ -152,6 +213,10 @@ export function initCodeTabs() {
       tutorOpen: wrap.dataset.tutorOpen ?? 'Guide',
       tutorTried: wrap.dataset.tutorTried ?? 'Tried',
       coachRetry: wrap.dataset.coachRetry ?? 'Try the other choice.',
+      diffQ: wrap.dataset.diffQ ?? 'Compared to Before, how did the score change?',
+      diffBetter: wrap.dataset.diffBetter ?? 'Got better',
+      diffWorse: wrap.dataset.diffWorse ?? 'Got worse',
+      diffSame: wrap.dataset.diffSame ?? 'Stayed about the same',
     };
 
     const sections = [...wrap.querySelectorAll<HTMLElement>('[data-nb-sec]')];
@@ -636,37 +701,38 @@ export function initCodeTabs() {
     });
 
     // One-click safe experiment patch buttons: capture Before baseline if needed, patch, re-run, and flip Before/After
+    const applyExperiment = async (btn: HTMLButtonElement): Promise<void> => {
+      if (unsupported || busy) return;
+      const idx = Number(btn.dataset.targetCell);
+      const find = btn.dataset.patchFind ?? '';
+      const replace = btn.dataset.patchReplace ?? '';
+      const target = cells.find(c => c.index === idx);
+      if (!target || !find) return;
+
+      setSectionOpen(target.secEl, true);
+      target.el.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+
+      if (btn.dataset.applied === '1') {
+        target.render(target.orig);
+        btn.dataset.applied = '';
+        btn.textContent = btn.dataset.applyLabel ?? `▶ ${labels.tryApply}`;
+        if (ranSet.has(target.index)) await runFrom(target.index);
+        return;
+      }
+
+      if (!ranSet.has(cells.length - 1)) {
+        await runAll(false);
+      }
+      if (target.cur.includes(find)) {
+        target.tryToken = replace.split('\n')[0];
+        target.render(target.cur.replace(find, replace));
+        btn.dataset.applied = '1';
+        btn.textContent = `↺ ${labels.tryRestore}`;
+        await runFrom(target.index);
+      }
+    };
     wrap.querySelectorAll<HTMLButtonElement>('[data-try-apply]').forEach(btn => {
-      btn.addEventListener('click', async () => {
-        if (unsupported || busy) return;
-        const idx = Number(btn.dataset.targetCell);
-        const find = btn.dataset.patchFind ?? '';
-        const replace = btn.dataset.patchReplace ?? '';
-        const target = cells.find(c => c.index === idx);
-        if (!target || !find) return;
-
-        setSectionOpen(target.secEl, true);
-        target.el.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
-
-        if (btn.dataset.applied === '1') {
-          target.render(target.orig);
-          btn.dataset.applied = '';
-          btn.textContent = btn.dataset.applyLabel ?? `▶ ${labels.tryApply}`;
-          if (ranSet.has(target.index)) await runFrom(target.index);
-          return;
-        }
-
-        if (!ranSet.has(cells.length - 1)) {
-          await runAll(false);
-        }
-        if (target.cur.includes(find)) {
-          target.tryToken = replace.split('\n')[0];
-          target.render(target.cur.replace(find, replace));
-          btn.dataset.applied = '1';
-          btn.textContent = `↺ ${labels.tryRestore}`;
-          await runFrom(target.index);
-        }
-      });
+      btn.addEventListener('click', () => { void applyExperiment(btn); });
     });
 
     // Interactive "Try this" jump buttons: open section, underline target token, scroll, focus & select
@@ -706,7 +772,7 @@ export function initCodeTabs() {
         warmStarted = true;
         warmPython({ packages, datasets, baseUrl }, state => {
           if (busy) return;
-          if (state === 'warming') setStatus(`⚡ ${labels.warming}`);
+          if (state === 'warming') setStatus(labels.warming);
           else setStatus(`✓ ${labels.ready} · ${labels.hint}`);
         });
       };
@@ -838,7 +904,7 @@ export function initCodeTabs() {
       if (changedAny && syncBadge) syncBadge.hidden = false;
     });
 
-    // Floating Guided Code Tutor: step-by-step explanations, focus/dim, checklist pills, and micro-questions
+    // Floating Guided Code Tutor: step-by-step explanations, camera focus lock, checklist pills, and smart score-diff questions
     const tutorEl = wrap.querySelector<HTMLElement>('[data-code-tutor]');
     if (tutorEl && !unsupported) {
       const ctBody = tutorEl.querySelector<HTMLElement>('[data-ct-body]');
@@ -851,9 +917,18 @@ export function initCodeTabs() {
       const ctQ = tutorEl.querySelector<HTMLElement>('[data-ct-q]');
       const ctOpts = tutorEl.querySelector<HTMLElement>('[data-ct-opts]');
       const ctFb = tutorEl.querySelector<HTMLElement>('[data-ct-fb]');
+      const ctDiff = tutorEl.querySelector<HTMLElement>('[data-ct-diff]');
       const ctAction = tutorEl.querySelector<HTMLButtonElement>('[data-ct-action]');
       const ctSkip = tutorEl.querySelector<HTMLButtonElement>('[data-ct-skip]');
       const ctList = tutorEl.querySelector<HTMLElement>('[data-ct-list]');
+      const tryCard = wrap.querySelector<HTMLElement>('.colab-try');
+
+      interface TutorQuiz {
+        q: string;
+        options: string[];
+        correct: number;
+        diff?: MetricComparison;
+      }
 
       interface TutorStep {
         id: string;
@@ -861,9 +936,10 @@ export function initCodeTabs() {
         title: string;
         explain: string;
         secEl: HTMLElement | null;
+        targetSec?: HTMLElement | null;
         tryRow?: HTMLElement | null;
         run?: () => Promise<void>;
-        quiz?: { q: string; options: [string, string]; correct: 0 | 1 };
+        buildQuiz?: () => TutorQuiz;
         done: boolean;
       }
 
@@ -878,6 +954,67 @@ export function initCodeTabs() {
         return ar ? 'شغّل هذه الخطوة وشاهد الناتج في الأسفل لتتابع تسلسل الفكرة.' : 'Run this step and read the output below to follow how the pipeline builds up.';
       };
 
+      const topicFallbackQuiz = (txt: string): TutorQuiz => {
+        if (/standardscaler|scaler|scaling/i.test(txt)) {
+          return {
+            q: ar ? 'لماذا نحتاج StandardScaler في نماذج المسافة؟' : 'Why do distance-based models need StandardScaler?',
+            options: ar
+              ? ['حتى لا يطغى عمود أرقامه كبيرة على باقي الأعمدة', 'لتقليل عدد الصفوف في الجدول']
+              : ['So huge-range columns do not drown out small ones', 'To delete half the rows from the dataset'],
+            correct: 0,
+          };
+        }
+        if (/n_neighbors|\bk\b/i.test(txt)) {
+          return {
+            q: ar ? 'ماذا يحدث عندما نقلّل n_neighbors إلى قيمة صغيرة مثل 1؟' : 'What happens when n_neighbors is lowered to 1?',
+            options: ar
+              ? ['يتعقّد الحد الفاصل وقد يزيد فرط التخصيص (Overfitting)', 'يصبح الخط مستقيمًا تمامًا']
+              : ['The boundary becomes jagged and may overfit noise', 'The boundary turns into one straight line'],
+            correct: 0,
+          };
+        }
+        if (/max_depth|depth/i.test(txt)) {
+          return {
+            q: ar ? 'ماذا يعني رفع max_depth في شجرة القرار؟' : 'What does raising max_depth do in a decision tree?',
+            options: ar
+              ? ['أسئلة أكثر وتقسيمات أدقّ قد تحفظ الضجيج', 'منع الشجرة من التعلّم من التدريب']
+              : ['More splits that can start memorising training noise', 'It stops the tree from fitting the training data'],
+            correct: 0,
+          };
+        }
+        if (/\b(C|gamma|epsilon|degree|alpha)\b/i.test(txt)) {
+          return {
+            q: ar ? 'لماذا نغيّر هذا الإعداد وحده في التجربة؟' : 'Why change only this one setting at a time?',
+            options: ar
+              ? ['لنعرف بالضبط أي إعداد سبّب تغيّر النتيجة', 'لأن Python لا يسمح بتعديل سطرين']
+              : ['So we know for sure which knob caused the change', 'Because Python forbids editing two lines'],
+            correct: 0,
+          };
+        }
+        return {
+          q: ar ? 'ما الفائدة من تثبيت باقي الكود وتغيير متغيّر واحد؟' : 'Why keep the rest of the code fixed while tweaking one thing?',
+          options: ar
+            ? ['عزل السبب الحقيقي لأي تحسّن أو تراجع في الأداء', 'جعل الكود أطول فقط']
+            : ['To isolate the real cause behind any score change', 'Just to make the notebook longer'],
+          correct: 0,
+        };
+      };
+
+      const findExperimentDiff = (targetCellIdx: number): MetricComparison | null => {
+        const ordered = [...cells].reverse();
+        const afterTarget = ordered.filter(c => c.index >= targetCellIdx);
+        const beforeTarget = ordered.filter(c => c.index < targetCellIdx);
+        for (const c of [...afterTarget, ...beforeTarget]) {
+          if (c.prevSnap && c.curSnap) {
+            const cmp = compareExperimentMetrics(c.prevSnap.stdout, c.curSnap.stdout);
+            if (cmp) return cmp;
+          }
+        }
+        return null;
+      };
+
+      const formatVal = (v: number, unit: '%' | '') => (unit === '%' ? `${v.toFixed(1)}%` : v.toFixed(3));
+
       const tutorSteps: TutorStep[] = [];
       sections.forEach((sec, idx) => {
         const indices: number[] = JSON.parse(sec.dataset.codeIndices ?? '[]');
@@ -891,13 +1028,13 @@ export function initCodeTabs() {
           explain: explainSection(title),
           secEl: sec,
           run: () => runSection(sec),
-          quiz: isCore ? {
+          buildQuiz: isCore ? () => ({
             q: ar ? 'على أي جزء من البيانات ندرّب النموذج في هذه الخطوة؟' : 'Which part of the dataset do we fit the model on?',
             options: ar
               ? ['بيانات التدريب فقط', 'بيانات الاختبار مع التدريب']
               : ['Training data only', 'Both training and test data'],
             correct: 0,
-          } : undefined,
+          }) : undefined,
           done: false,
         });
       });
@@ -906,26 +1043,35 @@ export function initCodeTabs() {
         const txt = row.querySelector('.try-jump-text')?.textContent?.trim() ?? `Try ${idx + 1}`;
         const applyBtn = row.querySelector<HTMLButtonElement>('[data-try-apply]');
         const jumpBtn = row.querySelector<HTMLButtonElement>('[data-try-jump]');
+        const rawIdx = applyBtn?.dataset.targetCell ?? jumpBtn?.dataset.targetCell;
+        const targetCellIdx = rawIdx !== undefined && rawIdx !== '' ? Number(rawIdx) : 0;
+        const targetSec = cells.find(c => c.index === targetCellIdx)?.secEl ?? null;
         tutorSteps.push({
           id: `try-${idx}`,
           short: `★${idx + 1}`,
           title: txt,
-          explain: ar ? 'جرّب هذا التعديل وقارن النتيجة قبل وبعد مباشرة!' : 'Apply this tweak and flip between Before & After right in the output!',
+          explain: ar ? 'جرّب هذا التعديل وقارن النتيجة قبل وبعد مباشرة!' : 'Apply this tweak and compare Before vs After right in the output!',
           secEl: null,
+          targetSec,
           tryRow: row,
           run: async () => {
             if (applyBtn) {
-              applyBtn.click();
+              await applyExperiment(applyBtn);
             } else if (jumpBtn) {
               jumpBtn.click();
             }
           },
-          quiz: {
-            q: ar ? 'ما الذي يساعدك شريط «قبل / بعد» على اكتشافه؟' : 'What does the Before / After switcher help you spot?',
-            options: ar
-              ? ['أثر تغيير الإعداد أو إزالة خطوة على النتيجة', 'حذف الملف الأصلي من الجهاز']
-              : ['Exactly how that tweak changed the score or plot', 'It deletes the original notebook file'],
-            correct: 0,
+          buildQuiz: () => {
+            const cmp = findExperimentDiff(targetCellIdx);
+            if (cmp) {
+              return {
+                q: labels.diffQ,
+                options: [labels.diffBetter, labels.diffWorse, labels.diffSame],
+                correct: cmp.verdict === 'better' ? 0 : cmp.verdict === 'worse' ? 1 : 2,
+                diff: cmp,
+              };
+            }
+            return topicFallbackQuiz(txt);
           },
           done: false,
         });
@@ -935,6 +1081,14 @@ export function initCodeTabs() {
       let guidedMode = true;
       let minimized = false;
       let waitingQuiz = false;
+      let onCodeTab = false;
+
+      const clearDiff = () => {
+        if (!ctDiff) return;
+        ctDiff.hidden = true;
+        ctDiff.textContent = '';
+        ctDiff.className = 'ct-diff';
+      };
 
       const renderTutor = (scroll = false) => {
         const doneCount = tutorSteps.filter(s => s.done).length;
@@ -948,23 +1102,42 @@ export function initCodeTabs() {
           ctMinBtn.title = minimized ? labels.tutorOpen : labels.tutorMin;
         }
 
-        sections.forEach(s => s.classList.remove('tutor-focus', 'tutor-dim'));
+        sections.forEach(s => s.classList.remove('tutor-focus', 'tutor-dim', 'tutor-locked'));
+        tryCard?.classList.remove('tutor-focus', 'tutor-locked');
+
         const active = tutorSteps[curIdx];
+        const allDone = doneCount === tutorSteps.length && tutorSteps.length > 0;
+        const lockCamera = onCodeTab && guidedMode && !allDone;
+        wrap.classList.toggle('tutor-cam-lock', lockCamera);
+
         if (!active) return;
 
-        if (guidedMode && !active.done) {
+        const focusSec = active.secEl ?? active.targetSec ?? null;
+        if (lockCamera) {
           sections.forEach(s => {
-            if (active.secEl && s === active.secEl) s.classList.add('tutor-focus');
-            else if (active.secEl) s.classList.add('tutor-dim');
+            if (focusSec && s === focusSec) {
+              s.classList.add('tutor-focus');
+              setSectionOpen(s, true);
+            } else {
+              s.classList.add('tutor-dim', 'tutor-locked');
+            }
+          });
+          if (tryCard) {
+            if (active.tryRow) tryCard.classList.add('tutor-focus');
+            else tryCard.classList.add('tutor-locked');
+          }
+        } else if (guidedMode && !allDone && active.secEl) {
+          sections.forEach(s => {
+            if (s === active.secEl) s.classList.add('tutor-focus');
+            else s.classList.add('tutor-dim');
           });
         }
 
         if (scroll) {
-          const targetEl = active.secEl ?? active.tryRow;
+          const targetEl = active.secEl ?? active.tryRow ?? focusSec;
           targetEl?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
         }
 
-        const allDone = doneCount === tutorSteps.length && tutorSteps.length > 0;
         if (ctName) ctName.textContent = allDone ? `✓ ${labels.tutorDone}` : active.title;
         if (ctExplain) ctExplain.textContent = allDone ? '' : active.explain;
         if (ctAction) ctAction.hidden = allDone || waitingQuiz;
@@ -981,6 +1154,7 @@ export function initCodeTabs() {
               curIdx = i;
               waitingQuiz = false;
               if (ctQuiz) ctQuiz.hidden = true;
+              clearDiff();
               renderTutor(true);
             });
             return pill;
@@ -988,7 +1162,7 @@ export function initCodeTabs() {
         }
       };
 
-      const markStepDone = (step: TutorStep) => {
+      const markStepDone = (step: TutorStep, scroll = true) => {
         step.done = true;
         if (step.tryRow) step.tryRow.classList.add('tried');
         const nextPending = tutorSteps.findIndex((s, i) => i > curIdx && !s.done);
@@ -997,26 +1171,46 @@ export function initCodeTabs() {
         else if (anyPending >= 0) curIdx = anyPending;
         waitingQuiz = false;
         if (ctQuiz) ctQuiz.hidden = true;
-        renderTutor(false);
+        clearDiff();
+        renderTutor(scroll);
       };
 
       const openTutorQuiz = (step: TutorStep) => {
-        if (!step.quiz || !ctQuiz || !ctQ || !ctOpts) {
-          markStepDone(step);
+        const quiz = step.buildQuiz?.();
+        if (!quiz || !ctQuiz || !ctQ || !ctOpts) {
+          markStepDone(step, true);
           return;
         }
         waitingQuiz = true;
-        ctQ.textContent = step.quiz.q;
+        clearDiff();
+        ctQ.textContent = quiz.q;
         if (ctFb) ctFb.textContent = '';
-        ctOpts.replaceChildren(...step.quiz.options.map((txt, oi) => {
+        ctOpts.replaceChildren(...quiz.options.map((txt, oi) => {
           const b = document.createElement('button');
           b.type = 'button';
           b.className = 'ct-opt';
           b.textContent = txt;
           b.addEventListener('click', () => {
-            if (oi === step.quiz!.correct) {
-              markStepDone(step);
+            if (oi === quiz.correct) {
+              ctOpts.querySelectorAll<HTMLButtonElement>('button').forEach(btn => { btn.disabled = true; });
+              b.classList.add('right');
+              if (ctFb) ctFb.textContent = '';
+              if (quiz.diff && ctDiff) {
+                const cmp = quiz.diff;
+                const sign = cmp.delta > 0 ? '+' : '';
+                const deltaStr = `${sign}${cmp.unit === '%' ? `${cmp.delta.toFixed(1)}%` : cmp.delta.toFixed(3)}`;
+                ctDiff.textContent = `${cmp.label}: ${formatVal(cmp.before, cmp.unit)} → ${formatVal(cmp.after, cmp.unit)} (${deltaStr})`;
+                ctDiff.className = `ct-diff ${cmp.verdict}`;
+                ctDiff.hidden = false;
+                step.done = true;
+                if (step.tryRow) step.tryRow.classList.add('tried');
+                renderTutor(false);
+              } else {
+                window.setTimeout(() => markStepDone(step, true), 460);
+              }
             } else {
+              b.classList.remove('wrong');
+              void b.offsetWidth;
               b.classList.add('wrong');
               if (ctFb) ctFb.textContent = labels.coachRetry;
             }
@@ -1026,6 +1220,22 @@ export function initCodeTabs() {
         ctQuiz.hidden = false;
         renderTutor(false);
       };
+
+      const onWheelLock = (ev: WheelEvent) => {
+        if (!wrap.isConnected) {
+          window.removeEventListener('wheel', onWheelLock);
+          return;
+        }
+        if (tutorEl.hidden || !wrap.classList.contains('tutor-cam-lock')) return;
+        if (ev.target instanceof Element && ev.target.closest('.code-ta, .py-stdout, .nb-html, .plot-lb, .code-tutor')) return;
+        const active = tutorSteps[curIdx];
+        const focusEl = active?.secEl ?? active?.tryRow ?? active?.targetSec;
+        if (!focusEl) return;
+        if (focusEl.getBoundingClientRect().height <= window.innerHeight * 0.78) {
+          ev.preventDefault();
+        }
+      };
+      window.addEventListener('wheel', onWheelLock, { passive: false });
 
       ctModeBtn?.addEventListener('click', () => {
         guidedMode = !guidedMode;
@@ -1039,6 +1249,7 @@ export function initCodeTabs() {
         if (!tutorSteps.length) return;
         waitingQuiz = false;
         if (ctQuiz) ctQuiz.hidden = true;
+        clearDiff();
         curIdx = (curIdx + 1) % tutorSteps.length;
         renderTutor(true);
       });
@@ -1046,15 +1257,15 @@ export function initCodeTabs() {
         const step = tutorSteps[curIdx];
         if (!step) return;
         if (step.run) await step.run();
-        if (step.quiz) openTutorQuiz(step);
-        else markStepDone(step);
+        if (step.buildQuiz) openTutorQuiz(step);
+        else markStepDone(step, true);
       });
 
       const syncTutorVis = (stepNum?: number) => {
         const card = wrap.closest<HTMLElement>('.card');
-        const onCode = stepNum !== undefined ? stepNum === 3 : (card ? card.classList.contains('on') : true);
-        tutorEl.hidden = !onCode;
-        if (onCode) renderTutor(false);
+        onCodeTab = stepNum !== undefined ? stepNum === 3 : (card ? card.classList.contains('on') : true);
+        tutorEl.hidden = !onCodeTab;
+        renderTutor(onCodeTab);
       };
       syncTutorVis();
       const onTutorTab = (ev: Event) => {
