@@ -484,12 +484,18 @@ export class Board {
     const { ctx, W, H, colors, model } = this;
     if (!model) return;
     if (this.showMistakes || this.showTrainMistakes) {
-      ctx.strokeStyle = rgb(colors.bad, 0.95); ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+      ctx.lineCap = 'round';
       for (const p of this.store.points) {
         if (p.test && !this.showMistakes) continue;
-        if (!p.test && !this.showTrainMistakes) continue;
+        if (!p.test && !this.showMistakes && !this.showTrainMistakes) continue;
         if ((model.predict(p.x, p.y) > 0.5 ? 1 : 0) !== p.c) {
-          const x = p.x * W, y = p.y * H, s = 5;
+          const x = p.x * W, y = p.y * H;
+          const s = p.test ? 6 : 4.2;
+          ctx.strokeStyle = rgb(colors.sheet, p.test ? 0.95 : 0.85);
+          ctx.lineWidth = p.test ? 4.2 : 3.2;
+          ctx.beginPath(); ctx.moveTo(x - s, y - s); ctx.lineTo(x + s, y + s); ctx.moveTo(x + s, y - s); ctx.lineTo(x - s, y + s); ctx.stroke();
+          ctx.strokeStyle = rgb(colors.ink, p.test ? 0.95 : 0.65);
+          ctx.lineWidth = p.test ? 2.4 : 1.8;
           ctx.beginPath(); ctx.moveTo(x - s, y - s); ctx.lineTo(x + s, y + s); ctx.moveTo(x + s, y - s); ctx.lineTo(x - s, y + s); ctx.stroke();
         }
       }
