@@ -1,0 +1,12 @@
+---
+import PartReview from '../../components/PartReview.astro';
+import { PART_REVIEW_IDS, type ReviewPartId } from '../../review/data';
+
+export function getStaticPaths() {
+  return PART_REVIEW_IDS.map(part => ({ params: { part }, props: { part } }));
+}
+
+interface Props { part: ReviewPartId }
+const { part } = Astro.props;
+---
+<PartReview lang="en" part={part} />

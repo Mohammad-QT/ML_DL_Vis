@@ -1,12 +1,24 @@
 ---
 // The card at the end of the Code step: what comes next, and which part it belongs to.
 import { href, fill, nav, type Lang } from '../i18n/ui';
-import { nextLesson, lessonName, partName } from '../course';
+import { findLesson, nextLesson, lessonName, partName } from '../course';
 interface Props { lang: Lang; current: string }
 const { lang, current } = Astro.props;
 const t = nav[lang];
+const cur = findLesson(current);
 const next = nextLesson(current);
+const showReview = Boolean(cur && cur.part !== '0' && (!next || next.part !== cur.part));
 ---
+{showReview && cur && (
+  <a class="sheet revcard" href={href(lang, `review/${cur.part}/`)}>
+    <span class="k">{t.part_review}</span>
+    <span class="nm display">{fill(t.part_review_cta, { n: cur.part })}</span>
+    <span class="pp">{t.part_review_sub}</span>
+    <span class="go btn" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9 12l2 2 4-4"/></svg>
+    </span>
+  </a>
+)}
 {next
   ? <a class="sheet nextcard" href={href(lang, next.path)}>
       <span class="k">{t.next_h}</span>
@@ -25,6 +37,11 @@ const next = nextLesson(current);
   .nextcard { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "k go" "nm go" "pp go"; column-gap: 16px; align-items: center;
     margin-top: 26px; padding: 18px 22px; text-decoration: none; border-color: var(--ink); transition: transform .12s, background-color .25s; }
   .nextcard:hover { transform: translateY(-2px); }
+  .revcard { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "k go" "nm go" "pp go"; column-gap: 16px; align-items: center;
+    margin-top: 24px; padding: 18px 22px; text-decoration: none; border-color: var(--a); border-inline-start: 5px solid var(--a);
+    background: color-mix(in srgb, var(--a) 8%, var(--sheet)); transition: transform .12s, background-color .25s; }
+  .revcard:hover { transform: translateY(-2px); }
+  .revcard + .nextcard { margin-top: 14px; }
   .k { grid-area: k; font: 600 12px var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
   :global(html[dir="rtl"]) .k { letter-spacing: 0; font-family: var(--body); }
   .nm { grid-area: nm; font-size: 26px; line-height: 1.15; margin: 2px 0; }

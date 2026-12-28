@@ -35,9 +35,9 @@ const chev = '<svg class="chev" viewBox="0 0 24 24" width="16" height="16" fill=
 
   <div class="partsbar"><button class="linkbtn" type="button" data-all>{t.show_all}</button></div>
   <ol class="parts">
-    {PARTS.map((p, i) => {
+    {PARTS.map((p) => {
       const keys = p.lessons.map(l => l.key).join(',');
-      const mine = p.lessons.some(l => l.key === current);
+      const mine = p.lessons.some(l => l.key === current) || current === `review/${p.id}`;
       return <>
         <li class:list={['part', { mine, open: mine }]} data-part={p.id}>
           <button class="ph" type="button" aria-expanded={mine ? 'true' : 'false'} aria-controls={`rail-p${p.id}`} title={partName(lang, p.id)}>
@@ -55,6 +55,14 @@ const chev = '<svg class="chev" viewBox="0 0 24 24" width="16" height="16" fill=
                 <span class="sr" data-st></span>
               </a></li>
             ))}
+            {p.id !== '0' && (
+              <li class="rev-li">
+                <a class="rev-link" href={href(lang, `review/${p.id}/`)} data-review={p.id} aria-current={current === `review/${p.id}` ? 'page' : undefined}>
+                  <svg class="rev-ico" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 8.5l3.2 3.2L13.5 4"/></svg>
+                  <span class="ln"><bdi>{t.part_review}</bdi>{current === `review/${p.id}` && <small class="here">{t.here}</small>}</span>
+                </a>
+              </li>
+            )}
           </ol>
         </li>
       </>;
@@ -126,6 +134,9 @@ const chev = '<svg class="chev" viewBox="0 0 24 24" width="16" height="16" fill=
   .lessons a:hover { color: var(--ink); background: var(--paper); }
   .lessons a[aria-current="page"] { color: var(--ink); background: var(--paper); border-color: var(--ink); font-weight: 700; box-shadow: 0 3px 0 var(--lift); }
   .lessons a.next { color: var(--ink); border-color: var(--rule); border-style: dashed; }
+  .rev-li { margin-top: 4px; padding-top: 4px; border-top: 1px dashed var(--rule); }
+  .rev-link { display: grid; grid-template-columns: 14px minmax(0, 1fr); align-items: start; gap: 9px; color: var(--a); font-weight: 700; }
+  .rev-ico { margin-top: 3px; color: var(--a); }
   .ln { display: block; }
   .here { display: block; font: 600 11px var(--mono); color: var(--muted); margin-top: 2px; text-transform: uppercase; letter-spacing: .05em; }
   .here.resume { display: none; color: var(--ok); }

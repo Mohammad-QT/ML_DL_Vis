@@ -1,9 +1,10 @@
 import type { APIRoute } from 'astro';
 import { LESSONS } from '../course';
+import { PART_REVIEW_IDS } from '../review/data';
 import { href } from '../i18n/ui';
 
 /** Every public page in both languages, each with hreflang alternates. */
-const PATHS = ['', 'compare/', ...LESSONS.map(lesson => lesson.path)];
+const PATHS = ['', 'compare/', ...LESSONS.map(lesson => lesson.path), ...PART_REVIEW_IDS.map(id => `review/${id}/`)];
 
 export const GET: APIRoute = ({ site }) => {
   const abs = (lang: 'en' | 'ar', p: string) => new URL(href(lang, p), site).href;
