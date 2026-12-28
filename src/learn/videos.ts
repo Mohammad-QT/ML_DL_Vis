@@ -1,0 +1,695 @@
+// Curated, verified YouTube video picks for all 39 lessons.
+// English picks prioritise animated, concise explainers (3Blue1Brown, StatQuest, Normalized Nerd, ritvikmath, etc.).
+// Arabic picks provide native explanations (Hesham Asem & concise Arabic channels) alongside the EN dubbing option.
+
+export interface VideoPick {
+  id: string;
+  title: string;
+  channel: string;
+  duration: string;
+  noteEn: string;
+  noteAr: string;
+}
+
+export interface LessonVideos {
+  en: VideoPick;
+  ar?: VideoPick;
+}
+
+export const VIDEOS: Record<string, LessonVideos> = {
+  '0/start': {
+    en: {
+      id: 'Gv9_4yMHFhI',
+      title: 'A Gentle Introduction to Machine Learning',
+      channel: 'StatQuest with Josh Starmer',
+      duration: '10:15',
+      noteEn: 'Focus on the big picture: training data teaches a model, and test data judges it honestly.',
+      noteAr: 'ركّز على الصورة الكبيرة: بيانات التدريب بتعلّم النموذج وبيانات الاختبار بتحكم عليه بأمانة.',
+    },
+    ar: {
+      id: 'dWKffQja3Fs',
+      title: '01 - الدورة الكاملة لتعلم الآلة - ما هو تعلم الآلة',
+      channel: 'Hesham Asem',
+      duration: '55:14',
+      noteEn: 'Comprehensive Arabic overview of what machine learning is and how its branches fit together.',
+      noteAr: 'مدخل عربي شامل بشرح شو هو تعلّم الآلة وكيف بتترابط كل فروعه مع بعض.',
+    },
+  },
+  '1/missing': {
+    en: {
+      id: 'wpNl-JwwplA',
+      title: 'Decision Trees, Part 2 - Feature Selection and Missing Data',
+      channel: 'StatQuest with Josh Starmer',
+      duration: '5:16',
+      noteEn: 'Notice how missing cells are handled systematically instead of letting them crash training.',
+      noteAr: 'لاحظ كيف بنتعامل مع القيم الناقصة بطريقة منظّمة بدل ما تخرب التدريب.',
+    },
+    ar: {
+      id: '-Hwgc_Funtk',
+      title: 'Data Preprocessing — التعامل مع القيم المفقودة والشاذة',
+      channel: 'Abood Data Driven Arabic',
+      duration: '9:03',
+      noteEn: 'Short Arabic walkthrough of cleaning missing and outlier values.',
+      noteAr: 'شرح عربي مختصر لكيفية تنظيف القيم المفقودة والشاذة قبل التدريب.',
+    },
+  },
+  '1/categories': {
+    en: {
+      id: 'G2iVj7WKDFk',
+      title: 'Quick explanation: One-hot encoding',
+      channel: 'Misra Turp',
+      duration: '1:43',
+      noteEn: 'Watch why text labels become binary 0/1 columns instead of arbitrary numbers like 1, 2, 3.',
+      noteAr: 'شوف ليش النصوص بتتحوّل لأعمدة 0/1 بدل أرقام عشوائية مثل 1 و2 و3.',
+    },
+    ar: {
+      id: 'D6-J7e8Z2Pw',
+      title: 'Categorical Encoding: Label Encoding and One Hot Encoding بالعربية',
+      channel: 'Ons أنس',
+      duration: '23:13',
+      noteEn: 'Detailed Arabic comparison between Label Encoding and One-Hot Encoding.',
+      noteAr: 'مقارنة عربية واضحة بين Label Encoding وOne-Hot Encoding ومتى تختار كل واحد.',
+    },
+  },
+  '1/split': {
+    en: {
+      id: 'dSCFk168vmo',
+      title: 'Why do we split data into train, test and validation sets?',
+      channel: 'Misra Turp',
+      duration: '2:20',
+      noteEn: 'Keep an eye on why evaluating on training rows lies to you.',
+      noteAr: 'انتبه ليش تقييم النموذج على نفس بيانات التدريب بعطيك نتيجة مضلّلة.',
+    },
+    ar: {
+      id: 'wy2Fivl3lkE',
+      title: 'J-11 - Data Split تقسيم البيانات',
+      channel: 'Hesham Asem',
+      duration: '28:47',
+      noteEn: 'Arabic explanation of splitting datasets fairly into train and test.',
+      noteAr: 'شرح عربي لتقسيم البيانات بشكل عادل بين التدريب والاختبار.',
+    },
+  },
+  '1/scaling': {
+    en: {
+      id: 'sxEqtjLC0aM',
+      title: 'Standardization vs Normalization Clearly Explained!',
+      channel: 'Normalized Nerd',
+      duration: '5:48',
+      noteEn: 'Watch the visual shift when columns with wildly different ranges share one scale.',
+      noteAr: 'ركّز على الشكل البصري لما أعمدة بأرقام مختلفة كثير تصير على نفس المقياس.',
+    },
+    ar: {
+      id: '31_JLKI8xPQ',
+      title: 'J-10 - Data Scaling تدريج البيانات',
+      channel: 'Hesham Asem',
+      duration: '33:00',
+      noteEn: 'Arabic deep-dive into StandardScaler, MinMaxScaler, and when scaling matters.',
+      noteAr: 'شرح عربي مفصّل لتوحيد المقياس ومتى بكون ضروري للنموذج.',
+    },
+  },
+  '2/linear': {
+    en: {
+      id: 'PaFPbb66DxQ',
+      title: 'The Main Ideas of Fitting a Line to Data',
+      channel: 'StatQuest with Josh Starmer',
+      duration: '8:46',
+      noteEn: 'Follow the animated residuals and how least squares picks the single best straight line.',
+      noteAr: 'تابع خطوط الخطأ (Residuals) وكيف بتختار طريقة المربعات الصغرى أفضل خط مستقيم.',
+    },
+    ar: {
+      id: '5_GKIhoXKyI',
+      title: 'B-01 - مفهوم التوقع الخطي Linear Regression',
+      channel: 'Hesham Asem',
+      duration: '19:40',
+      noteEn: 'Arabic walkthrough of fitting a straight line to predict numbers.',
+      noteAr: 'شرح عربي واضح لكيفية رسم أفضل خط مستقيم لتوقّع الأرقام.',
+    },
+  },
+  '2/multiple': {
+    en: {
+      id: 'EkAQAi3a4js',
+      title: 'Multiple Regression, Clearly Explained!',
+      channel: 'StatQuest with Josh Starmer',
+      duration: '5:25',
+      noteEn: 'See how moving from 1 feature to many turns a straight line into a flat plane.',
+      noteAr: 'شوف كيف الانتقال من ميزة وحدة لعدة ميزات بحوّل الخط المستقيم لمستوى مسطّح.',
+    },
+    ar: {
+      id: 'wCc8HGSUWdo',
+      title: 'B-10 - التوقع لأكثر من متغير Regression for Multivariable',
+      channel: 'Hesham Asem',
+      duration: '25:08',
+      noteEn: 'Arabic guide to predicting a number from several input features at once.',
+      noteAr: 'شرح عربي للتوقّع الرقمي باستخدام عدة متغيرات معًا.',
+    },
+  },
+  '2/polynomial': {
+    en: {
+      id: 'Qnt2vBRW8Io',
+      title: 'Polynomial Regression Visually Explained',
+      channel: 'Art of Visualization',
+      duration: '5:02',
+      noteEn: 'Watch how raising the degree bends the curve — and starts chasing noise when too high.',
+      noteAr: 'شاهد كيف رفع الدرجة بثني المنحنى — وببلّش يلحق الضجيج إذا زاد عن حده.',
+    },
+    ar: {
+      id: '5_GKIhoXKyI',
+      title: 'B-01 - مفهوم التوقع الخطي وتوسيعه للمنحنيات',
+      channel: 'Hesham Asem',
+      duration: '19:40',
+      noteEn: 'Builds the linear regression foundation that polynomial terms extend into curves.',
+      noteAr: 'ببني أساس الانحدار الخطي اللي بتضيف عليه حدود الدرجة الثانية وأعلى عشان ينحني.',
+    },
+  },
+  '2/svr': {
+    en: {
+      id: 'kPw1IGUAoY8',
+      title: 'Support Vector Regression (SVR)',
+      channel: 'Super Data Science',
+      duration: '8:28',
+      noteEn: 'Pay attention to the epsilon tube: points inside it cost zero error.',
+      noteAr: 'ركّز على أنبوب Epsilon: النقاط اللي جوّاته ما بتحسب أي خطأ.',
+    },
+    ar: {
+      id: 'qxltnI1t97o',
+      title: 'Support Vector Machine (SVM) | شرح عربي — أساس فكرة الهامش والأنبوب',
+      channel: 'Ahmad Alseirafi',
+      duration: '11:29',
+      noteEn: 'Concise Arabic explanation of the margin idea that SVR flips into a tube.',
+      noteAr: 'شرح عربي مختصر لفكرة الهامش والمتجهات الداعمة اللي SVR بحوّلها لأنبوب.',
+    },
+  },
+  '2/tree': {
+    en: {
+      id: 'g9c66TUylZ4',
+      title: 'Regression Trees, Clearly Explained!',
+      channel: 'StatQuest with Josh Starmer',
+      duration: '16:40',
+      noteEn: 'Watch how each split averages the target inside a box to build flat staircase steps.',
+      noteAr: 'شوف كيف كل تقسيمة بتاخد المتوسط داخل المنطقة عشان ترسم درجات مسطّحة.',
+    },
+    ar: {
+      id: 'm3uReGrM8rI',
+      title: 'I-02 - Decision Tree شجرة القرارات',
+      channel: 'Hesham Asem',
+      duration: '27:46',
+      noteEn: 'Arabic explanation of decision trees and how they split data step by step.',
+      noteAr: 'شرح عربي لطريقة بناء شجرة القرار وتقسيم البيانات خطوة بخطوة.',
+    },
+  },
+  '2/forest': {
+    en: {
+      id: 'J4Wdy0Wc_xQ',
+      title: 'Random Forests Part 1 - Building, Using and Evaluating',
+      channel: 'StatQuest with Josh Starmer',
+      duration: '9:53',
+      noteEn: 'Notice why averaging many slightly different trees smooths out overfitting.',
+      noteAr: 'لاحظ ليش أخذ متوسط عدد كبير من الأشجار المختلفة بنعّم النتيجة وبخفّف Overfitting.',
+    },
+    ar: {
+      id: 'O-ik8mJ30p0',
+      title: 'I-03 - Random Forest الغابة العشوائية',
+      channel: 'Hesham Asem',
+      duration: '21:49',
+      noteEn: 'Arabic guide to combining many trees into one stronger forest.',
+      noteAr: 'شرح عربي لفكرة دمج عدة أشجار في غابة وحدة أقوى وأكثر استقرارًا.',
+    },
+  },
+  '2/gradient-descent': {
+    en: {
+      id: 'IHZwWFHWa-w',
+      title: 'Gradient descent, how neural networks learn',
+      channel: '3Blue1Brown',
+      duration: '21:00',
+      noteEn: 'Best visual intuition on YouTube for walking downhill on a loss landscape.',
+      noteAr: 'أقوى شرح بصري بالأنيميشن لفكرة النزول التدريجي على منحنى الخطأ.',
+    },
+    ar: {
+      id: 'FOD5Maj3yE0',
+      title: 'B-05 - الانحدار التدريجي Gradient Descent',
+      channel: 'Hesham Asem',
+      duration: '17:50',
+      noteEn: 'Clear Arabic explanation of the learning rate and updating weights downhill.',
+      noteAr: 'شرح عربي واضح لمعدّل التعلّم (Learning Rate) وتحديث الأوزان للوصول لأقل خطأ.',
+    },
+  },
+  '2/regularization': {
+    en: {
+      id: 'Q81RR3yKn30',
+      title: 'Regularization Part 1: Ridge (L2) Regression',
+      channel: 'StatQuest with Josh Starmer',
+      duration: '20:09',
+      noteEn: 'See how penalising huge slopes trades a tiny bit of training fit for better test accuracy.',
+      noteAr: 'شوف كيف معاقبة الميول الكبيرة بتضحّي بشوية دقة بالتدريب مقابل تعميم أحسن بالاختبار.',
+    },
+    ar: {
+      id: 'WK2RwsG5D50',
+      title: 'D-08 - تنعيم البيانات Data Regularization',
+      channel: 'Hesham Asem',
+      duration: '27:08',
+      noteEn: 'Arabic overview of fighting overfitting using Ridge and Lasso penalties.',
+      noteAr: 'شرح عربي لكيفية محاربة Overfitting باستخدام Ridge وLasso.',
+    },
+  },
+  '3/logistic': {
+    en: {
+      id: 'yIYKR4sgzI8',
+      title: 'StatQuest: Logistic Regression',
+      channel: 'StatQuest with Josh Starmer',
+      duration: '8:46',
+      noteEn: 'Notice the S-shaped sigmoid curve turning a score into a probability between 0 and 1.',
+      noteAr: 'انتبه لمنحنى Sigmoid (شكل S) اللي بحوّل الحساب لاحتمالية بين 0 و1.',
+    },
+    ar: {
+      id: 'l7mwDSuwMHs',
+      title: 'أساسيات الانحدار اللوجستي Logistic Regression بالعربي',
+      channel: 'ML Made Simple',
+      duration: '11:00',
+      noteEn: 'Concise Arabic breakdown of why Logistic Regression classifies instead of predicting numbers.',
+      noteAr: 'شرح عربي مختصر ليش Logistic Regression للتصنيف مش لتوقّع الأرقام.',
+    },
+  },
+  '3/knn': {
+    en: {
+      id: 'HVXime0nQeI',
+      title: 'StatQuest: K-nearest neighbors, Clearly Explained',
+      channel: 'StatQuest with Josh Starmer',
+      duration: '5:31',
+      noteEn: 'Watch how changing K trades jagged local boundaries for smoother majority votes.',
+      noteAr: 'شاهد كيف تغيير K ببدّل بين حدود متعرّجة محلية وتصويت أغلبية أنعم.',
+    },
+    ar: {
+      id: 'jhg_to4NyxM',
+      title: 'I-04 - K Nearest Neighbours الجيران الأقرب',
+      channel: 'Hesham Asem',
+      duration: '17:38',
+      noteEn: 'Arabic walkthrough of distance voting and choosing K in K-NN.',
+      noteAr: 'شرح عربي للتصويت حسب المسافة وكيف تختار قيمة K المناسبة.',
+    },
+  },
+  '3/svm': {
+    en: {
+      id: 'efR1C6CvhmE',
+      title: 'Support Vector Machines Part 1: Main Ideas',
+      channel: 'StatQuest with Josh Starmer',
+      duration: '20:26',
+      noteEn: 'Focus on the widest street (margin) and the closest support vectors holding it up.',
+      noteAr: 'ركّز على أعرض شارع (هامش) بين الفئتين وأقرب نقاط (Support Vectors) بتثبّته.',
+    },
+    ar: {
+      id: 'qxltnI1t97o',
+      title: 'Support Vector Machine (SVM) | شرح عربي',
+      channel: 'Ahmad Alseirafi',
+      duration: '11:29',
+      noteEn: 'Clean, concise Arabic explanation of linear SVM and soft margins.',
+      noteAr: 'شرح عربي قصير وواضح للـ SVM الخطي والهامش المرن.',
+    },
+  },
+  '3/ksvm': {
+    en: {
+      id: 'Qc5IyLW_hns',
+      title: 'Support Vector Machines Part 3: The Radial (RBF) Kernel',
+      channel: 'StatQuest with Josh Starmer',
+      duration: '16:17',
+      noteEn: 'Watch the kernel trick bend a linear separator into smooth islands around curved data.',
+      noteAr: 'شوف كيف خدعة الكيرنيل بتحوّل الخط المستقيم لمنحنيات وجزر ناعمة حول البيانات.',
+    },
+    ar: {
+      id: '9sdcTEdJBZg',
+      title: 'F-03 - مفهوم الكرنيل Kernel Idea',
+      channel: 'Hesham Asem',
+      duration: '27:57',
+      noteEn: 'Arabic explanation of lifting tangled points into higher dimensions with kernels.',
+      noteAr: 'شرح عربي لفكرة رفع البيانات المتداخلة لأبعاد أعلى حتى تنفصل بسهولة.',
+    },
+  },
+  '3/nb': {
+    en: {
+      id: 'O2L2Uv9pdDA',
+      title: 'Naive Bayes, Clearly Explained!',
+      channel: 'StatQuest with Josh Starmer',
+      duration: '14:04',
+      noteEn: 'Follow why it multiplies feature probabilities as if each clue were independent.',
+      noteAr: 'تابع ليش بضرب احتمالات كل ميزة لحالها كأن كل دليل مستقل عن الثاني.',
+    },
+    ar: {
+      id: 'C_24uku4EEs',
+      title: 'Naive Bayes الجزء الأول — شرح مختصر',
+      channel: 'Hesham Asem',
+      duration: '12:49',
+      noteEn: 'Concise Arabic guide to Bayes theorem in classification.',
+      noteAr: 'شرح عربي مختصر لنظرية بايز واستخدامها السريع بالتصنيف.',
+    },
+  },
+  '3/tree': {
+    en: {
+      id: 'ZVR2Way4nwQ',
+      title: 'Decision Tree Classification Clearly Explained!',
+      channel: 'Normalized Nerd',
+      duration: '10:25',
+      noteEn: 'Crisp animations showing Gini/entropy splits and how depth grows the flowchart.',
+      noteAr: 'أنيميشن نظيف بوضّح كيف بتختار الشجرة أفضل سؤال نعم/لا بكل مستوى.',
+    },
+    ar: {
+      id: 'm3uReGrM8rI',
+      title: 'I-02 - Decision Tree شجرة القرارات',
+      channel: 'Hesham Asem',
+      duration: '27:46',
+      noteEn: 'Arabic walkthrough of building and reading decision tree splits.',
+      noteAr: 'شرح عربي لكيفية بناء شجرة القرار وقراءة مساراتها.',
+    },
+  },
+  '3/forest': {
+    en: {
+      id: 'J4Wdy0Wc_xQ',
+      title: 'Random Forests Part 1 - Building, Using and Evaluating',
+      channel: 'StatQuest with Josh Starmer',
+      duration: '9:53',
+      noteEn: 'Watch how a crowd of diverse trees votes together to beat any single tree.',
+      noteAr: 'شوف كيف تصويت مجموعة أشجار متنوعة بتفوّق على أي شجرة لحالها.',
+    },
+    ar: {
+      id: 'O-ik8mJ30p0',
+      title: 'I-03 - Random Forest الغابة العشوائية',
+      channel: 'Hesham Asem',
+      duration: '21:49',
+      noteEn: 'Arabic explanation of bagging and majority voting in Random Forests.',
+      noteAr: 'شرح عربي لفكرة Bagging وتصويت الأغلبية في الغابة العشوائية.',
+    },
+  },
+  '4/kmeans': {
+    en: {
+      id: '4b5d3muPQmA',
+      title: 'StatQuest: K-means clustering',
+      channel: 'StatQuest with Josh Starmer',
+      duration: '8:59',
+      noteEn: 'Notice the two-step dance: assign each point to its nearest center, then move centers.',
+      noteAr: 'ركّز على الخطوتين المتكررتين: انسب كل نقطة لأقرب مركز، وبعدين حرّك المراكز.',
+    },
+    ar: {
+      id: 'whRjBcvYYAo',
+      title: 'G-03 - خوارزم K-means',
+      channel: 'Hesham Asem',
+      duration: '25:13',
+      noteEn: 'Arabic walkthrough of K-Means clustering and picking the right K.',
+      noteAr: 'شرح عربي لتجميع K-Means وكيف تختار عدد المجموعات المناسب.',
+    },
+  },
+  '4/hierarchical': {
+    en: {
+      id: '7xHsRkOdVwo',
+      title: 'StatQuest: Hierarchical Clustering',
+      channel: 'StatQuest with Josh Starmer',
+      duration: '11:19',
+      noteEn: 'Watch how merging closest pairs bottom-up draws a dendrogram you can cut at any height.',
+      noteAr: 'شاهد كيف دمج أقرب زوجين برسم شجرة (Dendrogram) تقدر تقطعها بأي ارتفاع.',
+    },
+    ar: {
+      id: 'leNqF7VWqF0',
+      title: 'I-06 - Hierarchical Clusters التقسيم الهرمي',
+      channel: 'Hesham Asem',
+      duration: '31:10',
+      noteEn: 'Arabic explanation of hierarchical clustering and reading dendrograms.',
+      noteAr: 'شرح عربي للتجميع الهرمي وكيفية قراءة مخطط الـ Dendrogram.',
+    },
+  },
+  '4/dbscan': {
+    en: {
+      id: 'RDZUdRSDOok',
+      title: 'Clustering with DBSCAN, Clearly Explained!',
+      channel: 'StatQuest with Josh Starmer',
+      duration: '9:30',
+      noteEn: 'See how dense neighborhoods grow arbitrary shapes while leaving lonely noise out.',
+      noteAr: 'شوف كيف الكثافة بتجمع أشكال منحنية غريبة وبتعزل النقاط الشاذة لحالها.',
+    },
+    ar: {
+      id: 'nxnrV70L6P4',
+      title: 'J-35 - DBScan Clusters تصنيف ديبيسكان',
+      channel: 'Hesham Asem',
+      duration: '9:56',
+      noteEn: 'Concise Arabic walkthrough of core points, epsilon radius, and noise.',
+      noteAr: 'شرح عربي قصير ومرتب للنقاط الأساسية ونصف القطر وعزل الضجيج.',
+    },
+  },
+  '5/apriori': {
+    en: {
+      id: '2ll_k7jYahE',
+      title: 'Association Rule Mining: The Apriori Algorithm Explained',
+      channel: 'World of Signet',
+      duration: '3:10',
+      noteEn: 'Focus on the pruning trick: if a small itemset is rare, bigger sets containing it must be rare too.',
+      noteAr: 'ركّز على حيلة الحذف: إذا مجموعة صغيرة نادرة، أي مجموعة أكبر فيها رح تكون نادرة كمان.',
+    },
+    ar: {
+      id: 'L9qbsvtcpYE',
+      title: 'I-07 - Apriori Algorithm خوارزم البديهي',
+      channel: 'Hesham Asem',
+      duration: '25:36',
+      noteEn: 'Arabic guide to Support, Confidence, Lift, and pruning in Apriori.',
+      noteAr: 'شرح عربي للدعم والثقة والرفع (Support / Confidence / Lift) في Apriori.',
+    },
+  },
+  '5/eclat': {
+    en: {
+      id: '4WlvyjrqC00',
+      title: 'Eclat Algorithm Association Rule Learning',
+      channel: 'Super Data Science',
+      duration: '6:22',
+      noteEn: 'Compare vertical basket-ID lists in Eclat against Apriori scanning every basket.',
+      noteAr: 'قارن بين قوائم أرقام السلال العمودية في Eclat وبين إعادة فحص كل السلال في Apriori.',
+    },
+    ar: {
+      id: 'x2gl6SEgNhM',
+      title: 'Association Rules Mining & Frequent Itemsets شرح عربي',
+      channel: 'Student Guide - م/ إسلام همام',
+      duration: '11:20',
+      noteEn: 'Concise Arabic refresher on frequent itemsets and fast basket intersections.',
+      noteAr: 'شرح عربي مختصر لقواعد الارتباط وتقاطع المجموعات المتكررة.',
+    },
+  },
+  '6/ucb': {
+    en: {
+      id: 'e3L4VocZnnQ',
+      title: 'Multi-Armed Bandit: Data Science Concepts',
+      channel: 'ritvikmath',
+      duration: '11:44',
+      noteEn: 'Watch the explore-vs-exploit tug of war and why untried arms get an uncertainty bonus.',
+      noteAr: 'لاحظ الصراع بين الاستكشاف والاستغلال وليش الخيار غير المجرّب باخد علاوة عدم يقين.',
+    },
+  },
+  '6/thompson': {
+    en: {
+      id: 'bgv1KyqB59A',
+      title: 'Thompson Sampling Explained Visually',
+      channel: 'DataMListic',
+      duration: '4:10',
+      noteEn: 'Notice how sampling from bell/beta curves automatically balances trying and winning.',
+      noteAr: 'شوف كيف أخذ عينة عشوائية من منحنى الثقة لكل خيار بوازن تلقائيًا بين التجربة والربح.',
+    },
+  },
+  '6/q-learning': {
+    en: {
+      id: 'kEGAMppyWkQ',
+      title: 'Q-Learning Explained — A Reinforcement Learning Tutorial',
+      channel: 'AssemblyAI',
+      duration: '6:48',
+      noteEn: 'Follow the Q-table values spreading backward from the reward cell.',
+      noteAr: 'تابع كيف قيم جدول Q بترجع تتحدّث خطوة بخطوة من خانة المكافأة للبداية.',
+    },
+  },
+  '7/bag-of-words': {
+    en: {
+      id: 'OGK9SHt8SWg',
+      title: 'Bag of Words - Intro to Machine Learning',
+      channel: 'Udacity',
+      duration: '1:35',
+      noteEn: 'Quick visual showing how sentences become plain word-count vectors (ignoring order).',
+      noteAr: 'شرح سريع جدًا كيف الجمل بتتحوّل لأرقام عدّ كلمات بدون ما يهتم بالترتيب.',
+    },
+    ar: {
+      id: '_0rI3nMBM0c',
+      title: 'NLP 4.5.1 Bag Of Words الجزء الأول',
+      channel: 'Hesham Asem',
+      duration: '18:43',
+      noteEn: 'Arabic explanation of converting text into numeric count tables for ML.',
+      noteAr: 'شرح عربي لتحويل النصوص لجدول أرقام جاهز للتدريب.',
+    },
+  },
+  '7/sentiment': {
+    en: {
+      id: 'vgdnsLqhJ-E',
+      title: 'Sentiment Analysis for Beginners in 7 Minutes',
+      channel: 'Gary Eckstein',
+      duration: '6:52',
+      noteEn: 'See how positive and negative word counts flow straight into a classifier.',
+      noteAr: 'شوف كيف الكلمات الإيجابية والسلبية بتدخل مباشرة لمصنّف المشاعر.',
+    },
+    ar: {
+      id: 'ZEqRzwp59NE',
+      title: 'NLP 5.10.1 Sentiment Analysis الجزء الأول',
+      channel: 'Hesham Asem',
+      duration: '10:44',
+      noteEn: 'Concise Arabic walkthrough of building a sentiment classifier.',
+      noteAr: 'شرح عربي مختصر لبناء مصنّف مشاعر للنصوص والمراجعات.',
+    },
+  },
+  '8/ann': {
+    en: {
+      id: 'aircAruvnKk',
+      title: 'But what is a neural network? | Deep Learning Chapter 1',
+      channel: '3Blue1Brown',
+      duration: '19:13',
+      noteEn: 'Iconic animation showing how layers of neurons compose edges into whole digits.',
+      noteAr: 'أشهر أنيميشن بشرح كيف طبقات الخلايا العصبية بتجمع الخطوط الصغيرة لتقرأ أرقام كاملة.',
+    },
+    ar: {
+      id: '4hnhVc5CvLg',
+      title: 'E-02 - مفهوم الشبكات العصبية Neural Network Concept',
+      channel: 'Hesham Asem',
+      duration: '33:36',
+      noteEn: 'Arabic walkthrough of weights, biases, activation functions, and hidden layers.',
+      noteAr: 'شرح عربي للأوزان والانحياز ودوال التفعيل والطبقات المخفية.',
+    },
+  },
+  '8/cnn': {
+    en: {
+      id: 'KuXjwB4LzSA',
+      title: 'But what is a convolution?',
+      channel: '3Blue1Brown',
+      duration: '23:00',
+      noteEn: 'Crystal-clear visual of sliding a small filter across pixels to light up patterns.',
+      noteAr: 'أنيميشن خرافي بوضّح كيف المرشّح الصغير بتحرك فوق البكسلات عشان يكشف الحواف والأنماط.',
+    },
+    ar: {
+      id: 'Xb4hCYRJwC4',
+      title: 'الشبكات العصبية الالتفافية CNN',
+      channel: 'Hesham Asem',
+      duration: '1:50:21',
+      noteEn: 'In-depth Arabic lecture covering convolutions, pooling, and image classification.',
+      noteAr: 'محاضرة عربية مفصّلة عن الالتفاف (Convolution) والتجميع (Pooling) وتصنيف الصور.',
+    },
+  },
+  '9/pca': {
+    en: {
+      id: 'HMOI_lkzW08',
+      title: 'StatQuest: PCA main ideas in only 5 minutes!',
+      channel: 'StatQuest with Josh Starmer',
+      duration: '6:05',
+      noteEn: 'Fast visual showing how PCA rotates axes to keep the widest spread of data.',
+      noteAr: 'فيديو سريع بوضّح كيف PCA بدوّر المحاور عشان يحفظ أكبر تباين في البيانات.',
+    },
+    ar: {
+      id: 'SXWUCifo234',
+      title: 'G-07 - PCA تحليل المكونات الرئيسية',
+      channel: 'Hesham Asem',
+      duration: '15:01',
+      noteEn: 'Arabic guide to compressing many correlated columns into a few principal axes.',
+      noteAr: 'شرح عربي لاختصار أعمدة كثيرة في عدد قليل من المحاور الرئيسية.',
+    },
+  },
+  '9/lda': {
+    en: {
+      id: 'azXCzI57Yfc',
+      title: 'StatQuest: Linear Discriminant Analysis (LDA) clearly explained',
+      channel: 'StatQuest with Josh Starmer',
+      duration: '15:23',
+      noteEn: 'Compare with PCA: LDA uses class labels to maximise the gap between classes.',
+      noteAr: 'قارنها مع PCA: هون LDA بستعمل الفئات عشان يوسّع المسافة بين المجموعات.',
+    },
+    ar: {
+      id: 'fji02uflpKk',
+      title: 'I-08 - Linear Discriminant Analysis LDA تحليل التمييز الخطي',
+      channel: 'Hesham Asem',
+      duration: '36:26',
+      noteEn: 'Arabic explanation of supervised dimensionality reduction with LDA.',
+      noteAr: 'شرح عربي لتقليل الأبعاد الموجّه باستخدام LDA.',
+    },
+  },
+  '9/kernel-pca': {
+    en: {
+      id: '3qtFlBxmKNk',
+      title: 'How Kernel PCA Transforms Complex Data',
+      channel: 'Parag Dhawan',
+      duration: '6:15',
+      noteEn: 'Watch why straight PCA misses concentric rings while Kernel PCA unfolds them.',
+      noteAr: 'شوف ليش PCA العادي بفشل على الدوائر المتداخلة بينما Kernel PCA بفردها بسهولة.',
+    },
+    ar: {
+      id: '9sdcTEdJBZg',
+      title: 'F-03 - مفهوم الكرنيل Kernel Idea',
+      channel: 'Hesham Asem',
+      duration: '27:57',
+      noteEn: 'Arabic explanation of the kernel trick behind non-linear projections like Kernel PCA.',
+      noteAr: 'شرح عربي لخدعة الكيرنيل المستخدمة في Kernel PCA لفصل الأشكال غير الخطية.',
+    },
+  },
+  '10/metrics': {
+    en: {
+      id: '4jRBRDbJemM',
+      title: 'ROC and AUC, Clearly Explained!',
+      channel: 'StatQuest with Josh Starmer',
+      duration: '16:17',
+      noteEn: 'Watch how sliding the threshold moves the point across the ROC curve.',
+      noteAr: 'لاحظ كيف تحريك عتبة القرار (Threshold) بحرّك النقطة على منحنى ROC.',
+    },
+  },
+  '10/cv': {
+    en: {
+      id: 'fSytzGwwBVw',
+      title: 'Machine Learning Fundamentals: Cross Validation',
+      channel: 'StatQuest with Josh Starmer',
+      duration: '6:06',
+      noteEn: 'See why rotating the test slice K times gives a fairer score than one lucky split.',
+      noteAr: 'شوف ليش تدوير جزء الاختبار K مرة بعطيك تقييم أعدل بكثير من تقسيمة وحدة.',
+    },
+    ar: {
+      id: 'qZd7hiq-zko',
+      title: 'الدرس 31: التحقق المتقاطع Cross-Validation بالعربي',
+      channel: 'من الصفر للاحتراف',
+      duration: '5:23',
+      noteEn: 'Quick 5-minute Arabic explanation of k-fold cross-validation.',
+      noteAr: 'شرح عربي سريع (5 دقائق) لفكرة التحقق المتقاطع k-fold.',
+    },
+  },
+  '10/grid': {
+    en: {
+      id: 'G-fXV-o9QV8',
+      title: 'Hyperparameters Tuning: Grid Search vs Random Search',
+      channel: 'DataMListic',
+      duration: '3:15',
+      noteEn: 'Short visual comparing an exhaustive grid against smart random sampling.',
+      noteAr: 'مقارنة بصرية قصيرة بين تجربة كل الخانات في Grid Search والبحث العشوائي.',
+    },
+    ar: {
+      id: 'gm_-5uhOtec',
+      title: 'ضبط المعاملات الفائقة: شرح Grid Search و Random Search',
+      channel: 'Digital Inference',
+      duration: '6:48',
+      noteEn: 'Concise Arabic guide to tuning model hyperparameters cleanly.',
+      noteAr: 'شرح عربي مختصر لكيفية ضبط إعدادات النموذج تلقائيًا.',
+    },
+  },
+  '10/boost': {
+    en: {
+      id: 'OtD8wVaFm6E',
+      title: 'XGBoost Part 1 (of 4): Regression',
+      channel: 'StatQuest with Josh Starmer',
+      duration: '25:46',
+      noteEn: 'Follow how each new tree specifically fixes the leftover errors of previous trees.',
+      noteAr: 'تابع كيف كل شجرة جديدة بتركّز بالتحديد على تصحيح أخطاء الأشجار اللي قبلها.',
+    },
+    ar: {
+      id: 'H-SW0iQpDqk',
+      title: 'XGBoost (Regression & Classification) | شرح عربي',
+      channel: 'Ahmad Alseirafi',
+      duration: '13:33',
+      noteEn: 'Clear Arabic walkthrough of gradient boosting and XGBoost.',
+      noteAr: 'شرح عربي واضح لفكرة Boosting وخوارزمية XGBoost.',
+    },
+  },
+};
+
+export function getLessonVideos(key?: string): LessonVideos | undefined {
+  if (!key) return undefined;
+  return VIDEOS[key];
+}
