@@ -182,6 +182,27 @@ const uid = `pg${Math.random().toString(36).slice(2, 8)}`;
           <span class="swatch ring"></span><span>{t.legend_test}</span>
           {isSvm && <span> <span class="swatch sv"></span>{t.legend_sv}</span>}
         </p>
+        {isTree && (
+          <div class="treeviz" data-role="treeviz">
+            <div class="tv-head">
+              <div class="tv-title"><b>{t.tree_h}</b><span class="muted">{t.tree_note}</span></div>
+              <button
+                type="button"
+                class="chip small-chip tv-toggle"
+                data-role="tree-expand"
+                aria-expanded="false"
+                data-expand-label={t.tree_expand}
+                data-shrink-label={t.tree_shrink}
+              >
+                <svg class="tv-ico" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path data-tv-path d="M10 2h4v4M6 14H2v-4M14 2L9.5 6.5M2 14l4.5-4.5" />
+                </svg>
+                <span data-tv-lbl>{t.tree_expand}</span>
+              </button>
+            </div>
+            <div class="tv-svg" data-role="treesvg"></div>
+          </div>
+        )}
       </div>
       <Dock label={t.board_label.split('.')[0]}>
         {spec && <div class="dk-param" data-slot="param"></div>}
@@ -195,13 +216,6 @@ const uid = `pg${Math.random().toString(36).slice(2, 8)}`;
         </div>
       </Dock>
       {!challenge && <BottomSheet id={`${uid}-data`} title={t.data} closeLabel={t.close}><div data-slot="data"></div></BottomSheet>}
-
-      {isTree && (
-        <div class="treeviz" data-role="treeviz">
-          <div class="tv-head"><b>{t.tree_h}</b><span class="muted">{t.tree_note}</span></div>
-          <div class="tv-svg" data-role="treesvg"></div>
-        </div>
-      )}
     </div>
   </div>
 )}
@@ -252,8 +266,9 @@ const uid = `pg${Math.random().toString(36).slice(2, 8)}`;
   .goal .win { display: inline-flex; align-items: center; gap: 6px; background: var(--ok); color: #fff; font-weight: 700; font-size: 13.5px; padding: 5px 11px; border-radius: 99px; margin-top: 2px; }
   .goal .win[hidden], .goal .win-prev[hidden], .win-banner[hidden] { display: none; }
   .goal .win-prev { font-size: 13px; color: var(--ok); font-weight: 700; margin-top: 4px; }
-  .win-banner { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); pointer-events: none; background: var(--ok); color: #fff; font-weight: 700; font-size: 14px; padding: 7px 16px; border-radius: 99px; box-shadow: 0 6px 22px rgba(0, 0, 0, .32); z-index: 6; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; animation: goal-pop .35s ease; }
+  .win-banner { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); pointer-events: none; background: var(--ok); color: #fff; font-weight: 700; font-size: 14px; padding: 7px 16px; border-radius: 99px; box-shadow: 0 6px 22px rgba(0, 0, 0, .32); z-index: 6; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; animation: banner-pop .35s ease; }
   @keyframes goal-pop { 0% { transform: scale(.94); } 55% { transform: scale(1.03); } 100% { transform: scale(1); } }
+  @keyframes banner-pop { 0% { opacity: 0; transform: translateX(-50%) scale(.92); } 55% { opacity: 1; transform: translateX(-50%) scale(1.04); } 100% { opacity: 1; transform: translateX(-50%) scale(1); } }
   @media (prefers-reduced-motion: reduce) { .goal.reached, .win-banner { animation: none; } }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .chip[aria-pressed="true"] { background: var(--ink); color: var(--sheet); border-color: var(--ink); }
@@ -264,10 +279,23 @@ const uid = `pg${Math.random().toString(36).slice(2, 8)}`;
   .cm-grid :global(span) { background: var(--sheet); border: 1px solid var(--rule); border-radius: 7px; padding: 3px 6px; display: flex; justify-content: space-between; }
   .cm-grid :global(b) { color: var(--ink); }
 
-  .treeviz { grid-column: 1 / -1; border: 1.5px solid var(--rule); border-radius: 16px; background: var(--sheet); padding: 12px 14px; }
-  .tv-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; font-size: 14px; margin-bottom: 8px; }
-  .tv-head span { font-size: 13px; }
+  .side .treeviz { border: 1.5px solid var(--rule); border-radius: 14px; background: var(--sheet); padding: 9px 10px; cursor: pointer; transition: border-color .2s, box-shadow .2s; }
+  .side .treeviz:hover { border-color: var(--hl); }
+  .tv-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 13px; margin-bottom: 6px; }
+  .tv-title { display: grid; gap: 2px; min-width: 0; }
+  .tv-title span { display: none; font-size: 12.5px; }
+  .tv-toggle { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; padding: 2px 8px; flex: none; }
+  .tv-ico { flex: none; }
+  .tv-svg { max-height: 155px; overflow: hidden; }
   .tv-svg :global(svg) { width: 100%; height: auto; display: block; direction: ltr; }
+  .play.tree-expanded { grid-template-columns: 1fr 1fr; align-items: stretch; }
+  .play.tree-expanded .side > .scores,
+  .play.tree-expanded .side > .cm,
+  .play.tree-expanded .side > .legend,
+  .play.tree-expanded .side > .tip { display: none; }
+  .play.tree-expanded .side .treeviz { height: 100%; cursor: default; padding: 12px 14px; display: flex; flex-direction: column; border-color: var(--hl); }
+  .play.tree-expanded .tv-title span { display: inline; }
+  .play.tree-expanded .tv-svg { max-height: none; overflow: auto; flex: 1; display: grid; align-content: center; }
 
   .coach-bar {
     display: grid; gap: 8px; margin-bottom: 10px;
@@ -288,7 +316,16 @@ const uid = `pg${Math.random().toString(36).slice(2, 8)}`;
     transition: border-color .15s, background-color .15s;
   }
   .coach-opts :global(.coach-opt:hover) { border-color: var(--hl); }
-  .coach-opts :global(.coach-opt.wrong) { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 12%, var(--sheet)); }
+  .coach-opts :global(.coach-opt.right) { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 18%, var(--sheet)); color: var(--ink); animation: coach-right-pop .36s ease; }
+  .coach-opts :global(.coach-opt.wrong) { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 12%, var(--sheet)); animation: coach-shake .34s ease; }
+  .coach-bar.step-flash { animation: step-flash .65s ease; }
+  .cdot.done-pop { animation: cdot-pop .42s ease; }
+  .coach-text.slide-in { animation: coach-slide .32s ease; }
+  @keyframes coach-right-pop { 0% { transform: scale(1); } 45% { transform: scale(1.03); } 100% { transform: scale(1); } }
+  @keyframes coach-shake { 0%, 100% { transform: translateX(0); } 22% { transform: translateX(-5px); } 48% { transform: translateX(5px); } 74% { transform: translateX(-3px); } }
+  @keyframes step-flash { 0% { background: color-mix(in srgb, var(--ok) 28%, var(--sheet)); border-color: var(--ok); } 100% { background: color-mix(in srgb, var(--hl) 9%, var(--sheet)); border-color: var(--rule); } }
+  @keyframes cdot-pop { 0% { transform: scale(1); } 45% { transform: scale(1.55); } 100% { transform: scale(1); } }
+  @keyframes coach-slide { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
   .coach-fb { font-size: 12.5px; color: var(--bad); font-weight: 600; }
   .coach-bar.all-done {
     border-inline-start-color: var(--ok);
@@ -317,11 +354,11 @@ const uid = `pg${Math.random().toString(36).slice(2, 8)}`;
     0%, 100% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--hl) 22%, transparent); }
     50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--hl) 42%, transparent); }
   }
-  @media (prefers-reduced-motion: reduce) { :global(.coach-glow) { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { :global(.coach-glow), .coach-bar.step-flash, .cdot.done-pop, .coach-text.slide-in, .coach-opts :global(.coach-opt.right), .coach-opts :global(.coach-opt.wrong) { animation: none; } }
   @media (max-width: 640px) { .coach-bar { flex-wrap: wrap; gap: 8px; } .coach-dots { margin-inline-start: auto; } }
 
   @media (max-width: 860px) {
-    .play { grid-template-columns: 1fr; }
+    .play, .play.tree-expanded { grid-template-columns: 1fr; }
     .play canvas { height: 340px !important; }
   }
 </style>
@@ -497,12 +534,33 @@ const uid = `pg${Math.random().toString(36).slice(2, 8)}`;
         b.textContent = txt;
         b.addEventListener('click', () => {
           if (oi === q.correctIndex) {
-            active.classList.add('done');
-            awaitingQuiz = false;
-            quizBox.hidden = true;
-            const nowAll = missionEls.every(e => e.classList.contains('done'));
-            syncMissions(active.dataset.done, nowAll);
+            quizOpts.querySelectorAll<HTMLButtonElement>('button').forEach(btn => { btn.disabled = true; });
+            b.classList.add('right');
+            if (quizFb) quizFb.textContent = '';
+            const coachTextEl = missionBox?.querySelector<HTMLElement>('.coach-text');
+            window.setTimeout(() => {
+              active.classList.add('done', 'done-pop');
+              window.setTimeout(() => active.classList.remove('done-pop'), 450);
+              awaitingQuiz = false;
+              quizBox.hidden = true;
+              const nowAll = missionEls.every(e => e.classList.contains('done'));
+              if (missionBox) {
+                missionBox.classList.remove('step-flash');
+                void missionBox.offsetWidth;
+                missionBox.classList.add('step-flash');
+                window.setTimeout(() => missionBox.classList.remove('step-flash'), 680);
+              }
+              if (coachTextEl) {
+                coachTextEl.classList.remove('slide-in');
+                void coachTextEl.offsetWidth;
+                coachTextEl.classList.add('slide-in');
+                window.setTimeout(() => coachTextEl.classList.remove('slide-in'), 360);
+              }
+              syncMissions(active.dataset.done, nowAll);
+            }, 420);
           } else {
+            b.classList.remove('wrong');
+            void b.offsetWidth;
             b.classList.add('wrong');
             if (quizFb) quizFb.textContent = cfg.labels.coach_retry ?? '';
           }
@@ -532,6 +590,30 @@ const uid = `pg${Math.random().toString(36).slice(2, 8)}`;
     const readoutEl = $('[data-role="readout"]');
     const hintbarEl = $('[data-role="hintbar"]');
     const treeSvgEl = $('[data-role="treesvg"]');
+    const treeViz = $('[data-role="treeviz"]');
+    const treeToggle = $<HTMLButtonElement>('[data-role="tree-expand"]');
+    if (treeViz && treeToggle) {
+      const tvLbl = treeToggle.querySelector<HTMLElement>('[data-tv-lbl]');
+      const tvPath = treeToggle.querySelector<SVGPathElement>('[data-tv-path]');
+      const setTreeExpanded = (open: boolean) => {
+        root.classList.toggle('tree-expanded', open);
+        treeToggle.setAttribute('aria-expanded', String(open));
+        if (tvLbl) tvLbl.textContent = (open ? treeToggle.dataset.shrinkLabel : treeToggle.dataset.expandLabel) ?? '';
+        if (tvPath) {
+          tvPath.setAttribute('d', open
+            ? 'M14 6h-4V2M2 10h4v4M10 6l4.5-4.5M6 10L1.5 14.5'
+            : 'M10 2h4v4M6 14H2v-4M14 2L9.5 6.5M2 14l4.5-4.5');
+        }
+        requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+      };
+      treeToggle.addEventListener('click', e => {
+        e.stopPropagation();
+        setTreeExpanded(!root.classList.contains('tree-expanded'));
+      });
+      treeViz.addEventListener('click', () => {
+        if (!root.classList.contains('tree-expanded')) setTreeExpanded(true);
+      });
+    }
     const store = new Store({ testFrac: 0.25 });
     const undo = new UndoStack<Point>();
     let lastModel: ReturnType<typeof fitModel> | null = null;

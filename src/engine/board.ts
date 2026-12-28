@@ -175,7 +175,8 @@ export class Board {
   }
 
   /**
-   * Mouse: hover shows the ghost, click empty adds a point, drag a point moves it, Alt-click or right-click removes it.
+   * Mouse: hover shows the ghost, left-click always adds a point (even on top of existing dots),
+   * right-drag moves a point (or the K-NN query point), Alt+left-click removes it.
    * Touch/pen: a tap adds a point; touch-and-hold shows the ghost until the finger lifts.
    * The canvas sets `touch-action: pinch-zoom` so taps and drags don't scroll the page.
    */
@@ -188,27 +189,39 @@ export class Board {
     let down: { id: number; x: number; y: number; holding: boolean; timer: number } | null = null;
 
     let mouseDown = false;
+    let suppressCtx = false;
     let dragIdx = -1, dragQuery = false, dragged = false, dragOrigin = { x: 0, y: 0 };
     c.addEventListener('pointerdown', e => {
       if (e.pointerType === 'mouse') {
-        if (e.button !== 0) return;
         const p = this.pos(e);
-        if (this.hitQuery(p)) {
-          if (e.altKey) { this.setQuery(null); return; }
-          dragQuery = true; dragged = false; dragOrigin = { x: e.clientX, y: e.clientY };
-          c.style.cursor = 'grabbing';
-          try { c.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+        if (e.button === 0) {
+          if (e.altKey) {
+            if (this.hitQuery(p)) { this.setQuery(null); return; }
+            if (this.opts.onRemove) {
+              const hit = this.hitPoint(p);
+              if (hit >= 0) { this.opts.onRemove(hit); return; }
+            }
+          }
+          mouseDown = true;
           return;
         }
-        const hit = (this.opts.onMove || this.opts.onRemove) ? this.hitPoint(p) : -1;
-        if (hit >= 0 && e.altKey && this.opts.onRemove) { this.opts.onRemove(hit); return; }
-        if (hit >= 0 && this.opts.onMove) {
-          dragIdx = hit; dragged = false; dragOrigin = { x: e.clientX, y: e.clientY };
-          c.style.cursor = 'grabbing';
-          try { c.setPointerCapture(e.pointerId); } catch { /* ignore */ }
-          return;
+        if (e.button === 2) {
+          if (this.hitQuery(p)) {
+            suppressCtx = true;
+            dragQuery = true; dragged = false; dragOrigin = { x: e.clientX, y: e.clientY };
+            c.style.cursor = 'grabbing';
+            try { c.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+            return;
+          }
+          const hit = this.opts.onMove ? this.hitPoint(p) : -1;
+          if (hit >= 0) {
+            suppressCtx = true;
+            dragIdx = hit; dragged = false; dragOrigin = { x: e.clientX, y: e.clientY };
+            c.style.cursor = 'grabbing';
+            try { c.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+            return;
+          }
         }
-        mouseDown = true;
         return;
       }
       try { c.setPointerCapture(e.pointerId); } catch { /* pointer already gone: the hold still works without capture */ }
@@ -241,9 +254,7 @@ export class Board {
           this.hover(p);
           return;
         }
-        if (this.opts.onMove || this.opts.onRemove || this.query) {
-          c.style.cursor = (this.hitQuery(p) || this.hitPoint(p) >= 0) ? 'grab' : 'crosshair';
-        }
+        c.style.cursor = 'crosshair';
         this.hover(p); kb.x = clamp(this.ghost!.x); kb.y = clamp(this.ghost!.y);
         return;
       }
@@ -263,12 +274,12 @@ export class Board {
       if (e.pointerType === 'mouse') {
         if (dragQuery) {
           dragQuery = false; dragged = false;
-          c.style.cursor = (this.hitQuery(this.pos(e)) || this.hitPoint(this.pos(e)) >= 0) ? 'grab' : 'crosshair';
+          c.style.cursor = 'crosshair';
           return;
         }
         if (dragIdx >= 0) {
           dragIdx = -1; dragged = false;
-          c.style.cursor = (this.hitQuery(this.pos(e)) || this.hitPoint(this.pos(e)) >= 0) ? 'grab' : 'crosshair';
+          c.style.cursor = 'crosshair';
           return;
         }
         if (mouseDown && e.button === 0) this.opts.onAdd?.(this.pos(e), e);
@@ -302,12 +313,14 @@ export class Board {
       }
     });
     c.addEventListener('contextmenu', e => {
-      if (down) { e.preventDefault(); return; }
+      if (down || dragIdx >= 0 || dragQuery || suppressCtx) {
+        e.preventDefault();
+        suppressCtx = false;
+        return;
+      }
       const p = this.pos(e);
-      if (this.hitQuery(p)) { e.preventDefault(); this.setQuery(null); return; }
-      if (this.opts.onRemove) {
-        const hit = this.hitPoint(p);
-        if (hit >= 0) { e.preventDefault(); this.opts.onRemove(hit); }
+      if (this.hitQuery(p) || (this.opts.onMove && this.hitPoint(p) >= 0)) {
+        e.preventDefault();
       }
     });
   }

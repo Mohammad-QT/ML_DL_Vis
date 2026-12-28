@@ -203,8 +203,9 @@ const isSvr = model === 'svr';
   .goal .win { display: inline-flex; align-items: center; gap: 6px; background: var(--ok); color: #fff; font-weight: 700; font-size: 13.5px; padding: 5px 11px; border-radius: 99px; margin-top: 2px; }
   .goal .win[hidden], .goal .win-prev[hidden], .win-banner[hidden] { display: none; }
   .goal .win-prev { font-size: 13px; color: var(--ok); font-weight: 700; margin-top: 4px; }
-  .win-banner { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); pointer-events: none; background: var(--ok); color: #fff; font-weight: 700; font-size: 14px; padding: 7px 16px; border-radius: 99px; box-shadow: 0 6px 22px rgba(0, 0, 0, .32); z-index: 6; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; animation: goal-pop .35s ease; }
+  .win-banner { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); pointer-events: none; background: var(--ok); color: #fff; font-weight: 700; font-size: 14px; padding: 7px 16px; border-radius: 99px; box-shadow: 0 6px 22px rgba(0, 0, 0, .32); z-index: 6; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; animation: banner-pop .35s ease; }
   @keyframes goal-pop { 0% { transform: scale(.94); } 55% { transform: scale(1.03); } 100% { transform: scale(1); } }
+  @keyframes banner-pop { 0% { opacity: 0; transform: translateX(-50%) scale(.92); } 55% { opacity: 1; transform: translateX(-50%) scale(1.04); } 100% { opacity: 1; transform: translateX(-50%) scale(1); } }
   @media (prefers-reduced-motion: reduce) { .goal.reached, .win-banner { animation: none; } }
   .par { display: block; margin-bottom: 8px; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -233,7 +234,16 @@ const isSvr = model === 'svr';
     transition: border-color .15s, background-color .15s;
   }
   .coach-opts :global(.coach-opt:hover) { border-color: var(--hl); }
-  .coach-opts :global(.coach-opt.wrong) { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 12%, var(--sheet)); }
+  .coach-opts :global(.coach-opt.right) { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 18%, var(--sheet)); color: var(--ink); animation: coach-right-pop .36s ease; }
+  .coach-opts :global(.coach-opt.wrong) { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 12%, var(--sheet)); animation: coach-shake .34s ease; }
+  .coach-bar.step-flash { animation: step-flash .65s ease; }
+  .cdot.done-pop { animation: cdot-pop .42s ease; }
+  .coach-text.slide-in { animation: coach-slide .32s ease; }
+  @keyframes coach-right-pop { 0% { transform: scale(1); } 45% { transform: scale(1.03); } 100% { transform: scale(1); } }
+  @keyframes coach-shake { 0%, 100% { transform: translateX(0); } 22% { transform: translateX(-5px); } 48% { transform: translateX(5px); } 74% { transform: translateX(-3px); } }
+  @keyframes step-flash { 0% { background: color-mix(in srgb, var(--ok) 28%, var(--sheet)); border-color: var(--ok); } 100% { background: color-mix(in srgb, var(--hl) 9%, var(--sheet)); border-color: var(--rule); } }
+  @keyframes cdot-pop { 0% { transform: scale(1); } 45% { transform: scale(1.55); } 100% { transform: scale(1); } }
+  @keyframes coach-slide { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
   .coach-fb { font-size: 12.5px; color: var(--bad); font-weight: 600; }
   .coach-bar.all-done {
     border-inline-start-color: var(--ok);
@@ -262,7 +272,7 @@ const isSvr = model === 'svr';
     0%, 100% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--hl) 22%, transparent); }
     50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--hl) 42%, transparent); }
   }
-  @media (prefers-reduced-motion: reduce) { :global(.coach-glow) { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { :global(.coach-glow), .coach-bar.step-flash, .cdot.done-pop, .coach-text.slide-in, .coach-opts :global(.coach-opt.right), .coach-opts :global(.coach-opt.wrong) { animation: none; } }
   @media (max-width: 640px) { .coach-bar { flex-wrap: wrap; gap: 8px; } .coach-dots { margin-inline-start: auto; } }
 
   @media (max-width: 860px) {
@@ -394,12 +404,33 @@ const isSvr = model === 'svr';
         b.textContent = txt;
         b.addEventListener('click', () => {
           if (oi === q.correctIndex) {
-            active.classList.add('done');
-            awaitingQuiz = false;
-            quizBox.hidden = true;
-            const nowAll = missionEls.every(e => e.classList.contains('done'));
-            syncMissions(active.dataset.done, nowAll);
+            quizOpts.querySelectorAll<HTMLButtonElement>('button').forEach(btn => { btn.disabled = true; });
+            b.classList.add('right');
+            if (quizFb) quizFb.textContent = '';
+            const coachTextEl = missionBox?.querySelector<HTMLElement>('.coach-text');
+            window.setTimeout(() => {
+              active.classList.add('done', 'done-pop');
+              window.setTimeout(() => active.classList.remove('done-pop'), 450);
+              awaitingQuiz = false;
+              quizBox.hidden = true;
+              const nowAll = missionEls.every(e => e.classList.contains('done'));
+              if (missionBox) {
+                missionBox.classList.remove('step-flash');
+                void missionBox.offsetWidth;
+                missionBox.classList.add('step-flash');
+                window.setTimeout(() => missionBox.classList.remove('step-flash'), 680);
+              }
+              if (coachTextEl) {
+                coachTextEl.classList.remove('slide-in');
+                void coachTextEl.offsetWidth;
+                coachTextEl.classList.add('slide-in');
+                window.setTimeout(() => coachTextEl.classList.remove('slide-in'), 360);
+              }
+              syncMissions(active.dataset.done, nowAll);
+            }, 420);
           } else {
+            b.classList.remove('wrong');
+            void b.offsetWidth;
             b.classList.add('wrong');
             if (quizFb) quizFb.textContent = cfg.labels.coach_retry ?? '';
           }
