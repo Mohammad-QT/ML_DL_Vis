@@ -288,4 +288,43 @@ describe('initCodeTabs collapsible step boxes and multi-cell interactions', () =
     expect(cell0.querySelector<HTMLElement>('.ba-plot-stage')!.dataset.mode).toBe('after');
     expect(stdout.textContent).toBe('acc: 0.72');
   });
+
+  it('mounts floating guided code tutor with checklist pills, Guided/Free toggle, and minimize', () => {
+    const page = readPage('learn/3-classification/knn/');
+    document.body.replaceChildren(...page.body.childNodes);
+    initCodeTabs();
+
+    const tutor = document.querySelector<HTMLElement>('[data-code-tutor]')!;
+    expect(tutor).toBeTruthy();
+
+    // Activate via tabchange to Code tab (step 3)
+    window.dispatchEvent(new CustomEvent('mlv:tabchange', { detail: { step: 3 } }));
+    expect(tutor.hidden).toBe(false);
+
+    const pills = [...tutor.querySelectorAll<HTMLButtonElement>('.ct-pill')];
+    expect(pills.length).toBeGreaterThanOrEqual(4);
+    expect(pills[0].classList.contains('cur')).toBe(true);
+
+    // Guided mode focuses active section & dims others
+    const sections = [...document.querySelectorAll<HTMLElement>('[data-nb-sec]')];
+    expect(sections.some(s => s.classList.contains('tutor-focus'))).toBe(true);
+    expect(sections.some(s => s.classList.contains('tutor-dim'))).toBe(true);
+
+    // Toggle to Free mode removes dimming
+    const modeBtn = tutor.querySelector<HTMLButtonElement>('[data-ct-mode]')!;
+    modeBtn.click();
+    expect(sections.some(s => s.classList.contains('tutor-dim'))).toBe(false);
+
+    // Minimize / Expand
+    const minBtn = tutor.querySelector<HTMLButtonElement>('[data-ct-min]')!;
+    const body = tutor.querySelector<HTMLElement>('[data-ct-body]')!;
+    minBtn.click();
+    expect(body.hidden).toBe(true);
+    minBtn.click();
+    expect(body.hidden).toBe(false);
+
+    // Clicking a checklist pill moves focus cleanly
+    pills[1].click();
+    expect(tutor.querySelectorAll('.ct-pill')[1].classList.contains('cur')).toBe(true);
+  });
 });
