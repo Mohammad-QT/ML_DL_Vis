@@ -289,16 +289,21 @@ describe('initCodeTabs collapsible step boxes and multi-cell interactions', () =
     expect(stdout.textContent).toBe('acc: 0.72');
   });
 
-  it('mounts floating guided code tutor with SVG icon, camera lock, checklist pills, Guided/Free toggle, and minimize', () => {
+  it('mounts floating guided code tutor with SVG icon, collapses other steps, pauses for output reading, and restores all in Free mode', async () => {
     const page = readPage('learn/3-classification/knn/');
     document.body.replaceChildren(...page.body.childNodes);
+    vi.spyOn(pyClient, 'runPython').mockResolvedValue({ stdout: 'loaded 333 rows', html: '', stderr: '', plots: [], error: null, durationMs: 80 });
     initCodeTabs();
 
     const wrap = document.querySelector<HTMLElement>('[data-code-wrap]')!;
     const tutor = document.querySelector<HTMLElement>('[data-code-tutor]')!;
+    const sections = [...document.querySelectorAll<HTMLElement>('[data-nb-sec]')];
     expect(tutor).toBeTruthy();
     expect(tutor.querySelector('svg.ct-ico')).toBeTruthy();
     expect(tutor.textContent).not.toContain('🎓');
+
+    // Before activating Code tab, every section starts open
+    expect(sections.every(s => s.dataset.open === '1')).toBe(true);
 
     // Activate via tabchange to Code tab (step 3)
     window.dispatchEvent(new CustomEvent('mlv:tabchange', { detail: { step: 3 } }));
@@ -308,19 +313,35 @@ describe('initCodeTabs collapsible step boxes and multi-cell interactions', () =
     expect(pills.length).toBeGreaterThanOrEqual(4);
     expect(pills[0].classList.contains('cur')).toBe(true);
 
-    // Guided mode focuses active section, locks & dims others
-    const sections = [...document.querySelectorAll<HTMLElement>('[data-nb-sec]')];
-    expect(wrap.classList.contains('tutor-cam-lock')).toBe(true);
-    expect(sections.some(s => s.classList.contains('tutor-focus'))).toBe(true);
-    expect(sections.some(s => s.classList.contains('tutor-dim'))).toBe(true);
-    expect(sections.some(s => s.classList.contains('tutor-locked'))).toBe(true);
+    // Guided mode focuses active section by collapsing all OTHER sections (no scroll lock!)
+    expect(wrap.classList.contains('tutor-focus-mode')).toBe(true);
+    expect(sections[0].dataset.open).toBe('1');
+    expect(sections[0].classList.contains('tutor-focus')).toBe(true);
+    expect(sections.slice(1).every(s => s.dataset.open === '0')).toBe(true);
+    expect(sections.slice(1).every(s => s.classList.contains('tutor-dim'))).toBe(true);
 
-    // Toggle to Free mode removes camera lock & dimming
+    // Running step 0 pauses RIGHT on step 0 so the user can inspect the output, then turns action into Continue
+    const actionBtn = tutor.querySelector<HTMLButtonElement>('[data-ct-action]')!;
+    actionBtn.click();
+    await new Promise(r => setTimeout(r, 25));
+    expect(sections[0].dataset.open).toBe('1');
+    expect(sections[1].dataset.open).toBe('0');
+    expect(tutor.querySelectorAll('.ct-pill')[0].classList.contains('cur')).toBe(true);
+    expect(tutor.querySelectorAll('.ct-pill')[0].classList.contains('done')).toBe(true);
+    expect(actionBtn.textContent).toMatch(/Continue/i);
+
+    // Clicking Continue advances cleanly to step 1 and collapses step 0
+    actionBtn.click();
+    expect(tutor.querySelectorAll('.ct-pill')[1].classList.contains('cur')).toBe(true);
+    expect(sections[0].dataset.open).toBe('0');
+    expect(sections[1].dataset.open).toBe('1');
+
+    // Toggle to Free mode re-opens ALL sections cleanly
     const modeBtn = tutor.querySelector<HTMLButtonElement>('[data-ct-mode]')!;
     modeBtn.click();
-    expect(wrap.classList.contains('tutor-cam-lock')).toBe(false);
+    expect(wrap.classList.contains('tutor-focus-mode')).toBe(false);
+    expect(sections.every(s => s.dataset.open === '1')).toBe(true);
     expect(sections.some(s => s.classList.contains('tutor-dim'))).toBe(false);
-    expect(sections.some(s => s.classList.contains('tutor-locked'))).toBe(false);
 
     // Minimize / Expand
     const minBtn = tutor.querySelector<HTMLButtonElement>('[data-ct-min]')!;
@@ -329,10 +350,6 @@ describe('initCodeTabs collapsible step boxes and multi-cell interactions', () =
     expect(body.hidden).toBe(true);
     minBtn.click();
     expect(body.hidden).toBe(false);
-
-    // Clicking a checklist pill moves focus cleanly
-    pills[1].click();
-    expect(tutor.querySelectorAll('.ct-pill')[1].classList.contains('cur')).toBe(true);
   });
 
   it('extracts and compares experiment metrics accurately (higher/lower-is-better, test priority, same threshold)', () => {

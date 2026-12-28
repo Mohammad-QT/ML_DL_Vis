@@ -11,7 +11,8 @@ import { initGlossaryDrawer } from './glossaryDrawer';
 import { KEYS } from './course';
 import { ANALOGIES } from './learn/analogies';
 import { initLessonTabs, readNavHash } from './lessonNav';
-import { buildMissionQuestion, findCoachTarget } from './playCoach';
+import { buildMissionQuestion, findCoachTarget, initDemoCoaches } from './playCoach';
+import { DEMO_MISSIONS, START_MISSIONS } from './playMissions';
 import { initPlayHelp } from './playHelp';
 import { initPwaUpdates } from './pwaUpdate';
 
@@ -353,14 +354,16 @@ describe('PlayIntro help button, Spotlight Coach, K-NN query mode, and top-contr
     expect(box?.classList.contains('databox')).toBe(true);
   });
 
-  it('keeps the How to use toggle on non-mission Play pages', () => {
+  it('toggles How to use cleanly when present and replaces it with Guided Coach on mission pages', () => {
     const page = readPage('learn/1-data/missing/');
-    document.body.replaceChildren(...page.body.childNodes);
+    expect(page.querySelector('[data-demo-coach]')).toBeTruthy();
+    expect(page.querySelector('[data-play-help-btn]')).toBeNull();
+
+    document.body.innerHTML = `<div data-play-intro><button type="button" data-play-help-btn aria-expanded="false">How to use</button><div data-play-help-box hidden>Help</div></div>`;
     initPlayHelp();
 
     const btn = document.querySelector<HTMLButtonElement>('[data-play-help-btn]')!;
     const box = document.querySelector<HTMLElement>('[data-play-help-box]')!;
-    expect(btn).toBeTruthy();
     expect(box.hidden).toBe(true);
     btn.click();
     expect(box.hidden).toBe(false);
@@ -522,5 +525,52 @@ describe('UX polish: compact expandable DT, Predict privacy, and zero emojis', (
       expect(src, `${file} no 🎓`).not.toContain('🎓');
       expect(src, `${file} no ⚡`).not.toContain('⚡');
     }
+  });
+
+  it('ships universal Guided Play Coach across Clustering, Prep, Deep, Selection, and Part 0 (with zero emojis)', () => {
+    const src = readFileSync(join(process.cwd(), 'src/playMissions.ts'), 'utf8');
+    expect(src).not.toMatch(/[\u{1F300}-\u{1FAFF}]/u);
+    expect(Object.keys(DEMO_MISSIONS)).toHaveLength(26);
+    expect(START_MISSIONS.en.length).toBeGreaterThanOrEqual(3);
+    expect(START_MISSIONS.ar.length).toBeGreaterThanOrEqual(3);
+
+    for (const p of [
+      'learn/4-clustering/kmeans/',
+      'ar/learn/4-clustering/dbscan/',
+      'learn/1-data/missing/',
+      'learn/8-deep/ann/',
+      'learn/10-selection/cv/',
+    ]) {
+      const page = readPage(p);
+      expect(page.querySelector('[data-demo-coach]'), `${p} demo coach`).toBeTruthy();
+      expect(page.querySelector('.coach-bar'), `${p} coach bar`).toBeTruthy();
+      expect(page.querySelector('[data-role="coach-skip"]'), `${p} skip btn`).toBeTruthy();
+    }
+
+    const startPage = readPage('learn/0-start/');
+    expect(startPage.querySelector('[data-role="missions"]')).toBeTruthy();
+
+    // Mount and exercise guided flow on Clustering (K-Means)
+    const km = readPage('learn/4-clustering/kmeans/');
+    document.body.replaceChildren(...km.body.childNodes);
+    initDemoCoaches();
+
+    const scope = document.querySelector<HTMLElement>('[data-demo-coach-scope]')!;
+    const stepBtn = scope.querySelector<HTMLButtonElement>('[data-step-once]')!;
+    const quizBox = document.querySelector<HTMLElement>('[data-role="coach-quiz"]')!;
+    const skipBtn = document.querySelector<HTMLButtonElement>('[data-role="coach-skip"]')!;
+
+    expect(scope.classList.contains('coach-locked')).toBe(true);
+    expect(stepBtn.classList.contains('coach-glow')).toBe(true);
+    expect(stepBtn.classList.contains('coach-allow')).toBe(true);
+
+    // Clicking the glowing step button opens the 2-choice micro-quiz
+    stepBtn.click();
+    expect(quizBox.hidden).toBe(false);
+    expect(quizBox.querySelectorAll('.coach-opt')).toHaveLength(2);
+
+    // Skip unlocks all controls cleanly
+    skipBtn.click();
+    expect(scope.classList.contains('coach-locked')).toBe(false);
   });
 });
