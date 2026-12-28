@@ -284,6 +284,8 @@ describe('Learn playback on built lesson pages', () => {
     const iframe = enVideo.querySelector('iframe')!;
     expect(iframe).toBeTruthy();
     expect(iframe.src).toContain('youtube-nocookie.com/embed/HVXime0nQeI');
+    expect(iframe.src).toContain('controls=1');
+    expect(enVideo.querySelector('.vid-scrim-bottom')).toBeTruthy();
 
     // Switching away tears down the iframe so audio stops immediately
     en.radios[0].click();

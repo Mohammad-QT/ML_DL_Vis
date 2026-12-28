@@ -25,6 +25,7 @@ import QLearningDemo from './QLearningDemo.astro';
 import NlpDemo from './NlpDemo.astro';
 import AnnDemo from './AnnDemo.astro';
 import CnnDemo from './CnnDemo.astro';
+import PlayCoach from './PlayCoach.astro';
 import { href, common, extras, lesson, cluster as clusterText, dimred as dimredText, rules as rulesText, rl as rlText, nlp as nlpText, deep as deepText, sel as selText, type Lang } from '../i18n/ui';
 import { PARTS, findLesson, lessonName, previousLesson } from '../course';
 
@@ -86,7 +87,8 @@ const play = d.play;
   </LearnStep>
 
   <section class="sheet card" role="tabpanel">
-    <PlayIntro {lang} {play} heading={t.play_h} />
+    <PlayIntro {lang} {play} heading={t.play_h} hasMissions={true} />
+    <PlayCoach lang={lang} lessonKey={key}>
     {entry.collection === 'clustering'
       ? entry.data.id === 'dbscan' ? <DbscanDemo lang={lang} ui={entry.data.ui} /> : <ClusterDemo demo={entry.data.id} ui={entry.data.ui} />
       : entry.collection === 'bandit'
@@ -100,6 +102,7 @@ const play = d.play;
         : entry.collection === 'nlp'
           ? <NlpDemo lang={lang} demo={entry.data.id} ui={entry.data.ui} />
           : entry.data.id === 'metrics' ? <MetricsDemo lang={lang} ui={entry.data.ui} /> : <SelDemo lang={lang} demo={entry.data.id} ui={entry.data.ui} />}
+    </PlayCoach>
     <div class="navrow"><button class="btn ghost" data-goto="0"><span class="arr">←</span> <span>{t.s1}</span></button><button class="btn" data-goto="2"><span>{t.s3}</span> <span class="arr">→</span></button></div>
   </section>
 

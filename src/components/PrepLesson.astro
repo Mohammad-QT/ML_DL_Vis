@@ -14,6 +14,8 @@ import CheckStepper from './CheckStepper.astro';
 import NextLesson from './NextLesson.astro';
 import Board from './Board.astro';
 import PrepDemo from './PrepDemo.astro';
+import PlayCoach from './PlayCoach.astro';
+import { START_MISSIONS } from '../playMissions';
 import { href, common, lesson, prep as prepText, type Lang } from '../i18n/ui';
 import { PREP, prepPath } from '../lessons';
 
@@ -56,10 +58,10 @@ const play = d.play;
   </LearnStep>
 
   <section class="sheet card" role="tabpanel">
-    <PlayIntro {lang} {play} heading={t.play_h} />
+    <PlayIntro {lang} {play} heading={t.play_h} hasMissions={true} />
     {part0
-      ? <Board lang={lang} model="logistic" preset="blobs" seed={5} height="340px" />
-      : <PrepDemo demo={d.id as never} ui={d.ui} />}
+      ? <Board lang={lang} model="logistic" preset="blobs" seed={5} height="340px" missions={START_MISSIONS[lang]} />
+      : <PlayCoach lang={lang} lessonKey={key}><PrepDemo demo={d.id as never} ui={d.ui} /></PlayCoach>}
     <div class="navrow"><button class="btn ghost" data-goto="0"><span class="arr">←</span> <span>{t.s1}</span></button><button class="btn" data-goto="2"><span>{t.s3}</span> <span class="arr">→</span></button></div>
   </section>
 
