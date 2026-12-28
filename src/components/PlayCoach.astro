@@ -1,0 +1,136 @@
+---
+// Universal Guided Play Coach wrapper for non-Board/RegBoard demos (Prep, Clustering, Rules, RL, NLP, Deep, DimRed, Selection).
+import { common, type Lang } from '../i18n/ui';
+import { DEMO_MISSIONS } from '../playMissions';
+
+interface Props {
+  lang: Lang;
+  lessonKey: string;
+}
+
+const { lang, lessonKey } = Astro.props;
+const c = common[lang];
+const steps = DEMO_MISSIONS[lessonKey] ?? [];
+---
+{steps.length > 0 ? (
+  <div
+    class="demo-coach"
+    data-demo-coach
+    data-lang={lang}
+    data-steps={JSON.stringify(steps)}
+    data-unlocked={c.coach_unlocked}
+    data-retry={c.coach_retry}
+  >
+    <div class="coach-bar" data-role="missions" data-step-tpl={c.coach_step} data-all-done={c.mission_all_done}>
+      <div class="coach-main">
+        <span class="coach-badge mono" data-role="mprog">{c.coach_step.replace('{n}', '1').replace('{total}', String(steps.length))}</span>
+        <div class="coach-text">
+          <b data-role="coach-prompt">{steps[0].text[lang]}</b>
+          <small class="coach-insight" data-role="coach-insight" hidden></small>
+        </div>
+        <div class="coach-dots" aria-hidden="true">
+          {steps.map((s, i) => (
+            <span class:list={['cdot', { active: i === 0 }]} data-mission={s.id} data-step-idx={i}></span>
+          ))}
+        </div>
+        <button type="button" class="chip coach-skip" data-role="coach-skip">{c.coach_skip}</button>
+      </div>
+      <div class="coach-quiz" data-role="coach-quiz" hidden>
+        <p class="coach-q" data-coach-q></p>
+        <div class="coach-opts" data-coach-opts></div>
+        <small class="coach-fb" data-coach-fb></small>
+      </div>
+    </div>
+    <div class="demo-coach-scope" data-demo-coach-scope>
+      <slot />
+    </div>
+  </div>
+) : (
+  <slot />
+)}
+
+<script>
+  import { initDemoCoaches } from '../playCoach';
+  initDemoCoaches();
+</script>
+
+<style>
+  .demo-coach { display: grid; gap: 12px; margin-top: 12px; }
+  .coach-bar {
+    display: grid; gap: 8px;
+    background: color-mix(in srgb, var(--hl) 9%, var(--sheet));
+    border: 1.5px solid var(--rule); border-inline-start: 4px solid var(--hl);
+    border-radius: 12px; padding: 9px 14px; transition: border-color .25s, background-color .25s;
+  }
+  .coach-main { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .coach-skip { font-size: 12px; padding: 3px 10px; white-space: nowrap; }
+  .coach-skip[hidden], .coach-quiz[hidden], .coach-insight[hidden] { display: none; }
+  .coach-quiz { border-top: 1px dashed var(--rule); padding-top: 8px; display: grid; gap: 7px; }
+  .coach-q { font-weight: 700; font-size: 13.5px; margin: 0; }
+  .coach-opts { display: flex; flex-wrap: wrap; gap: 8px; }
+  .coach-opts :global(.coach-opt) {
+    flex: 1 1 220px; text-align: start; border: 1.5px solid var(--rule);
+    background: var(--sheet); color: var(--ink); border-radius: 10px; padding: 8px 12px;
+    font: 600 13px/1.35 var(--body); cursor: pointer;
+    transition: border-color .15s, background-color .15s;
+  }
+  .coach-opts :global(.coach-opt:hover) { border-color: var(--hl); }
+  .coach-opts :global(.coach-opt.right) { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 18%, var(--sheet)); color: var(--ink); animation: dcoach-right-pop .36s ease; }
+  .coach-opts :global(.coach-opt.wrong) { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 12%, var(--sheet)); animation: dcoach-shake .34s ease; }
+  .coach-bar.step-flash { animation: dcoach-flash .65s ease; }
+  .cdot.done-pop { animation: dcoach-dot-pop .42s ease; }
+  .coach-text.slide-in { animation: dcoach-slide .32s ease; }
+  .coach-fb { font-size: 12.5px; color: var(--bad); font-weight: 600; }
+  .coach-bar.all-done {
+    border-inline-start-color: var(--ok);
+    border-color: color-mix(in srgb, var(--ok) 45%, var(--rule));
+    background: color-mix(in srgb, var(--ok) 11%, var(--sheet));
+  }
+  .coach-badge {
+    flex: none; font-size: 11.5px; font-weight: 700; padding: 3px 9px; border-radius: 99px;
+    background: var(--hl); color: #15202b; white-space: nowrap;
+  }
+  .coach-bar.all-done .coach-badge { background: var(--ok); color: #fff; }
+  .coach-text { flex: 1; min-width: 0; display: grid; gap: 2px; font-size: 14px; line-height: 1.35; }
+  .coach-insight { color: var(--ok); font-size: 12.5px; font-weight: 700; }
+  .coach-dots { display: flex; gap: 6px; flex: none; align-items: center; }
+  .cdot { width: 10px; height: 10px; border-radius: 50%; background: var(--rule); border: 1.5px solid var(--muted); transition: transform .2s, background-color .2s, border-color .2s; }
+  .cdot.active { background: var(--hl); border-color: var(--ink); transform: scale(1.22); }
+  .cdot.done { background: var(--ok); border-color: var(--ok); }
+
+  .demo-coach-scope { border-radius: 14px; transition: box-shadow .3s ease; }
+  .demo-coach-scope.coach-unlocked { animation: dcoach-unlock .9s ease; }
+  .demo-coach-scope.coach-locked :global(:is(button, input, select, textarea, canvas, [role="slider"]):not(.coach-allow)) {
+    opacity: .34; pointer-events: none; filter: saturate(.35); transition: opacity .22s, filter .22s;
+  }
+  .demo-coach-scope.coach-locked :global(.coach-allow),
+  .demo-coach-scope.coach-locked :global(.coach-allow *),
+  .demo-coach-scope.coach-locked :global(.coach-allow-parent) {
+    opacity: 1 !important; pointer-events: auto !important; filter: none !important;
+  }
+  :global(.coach-glow) {
+    outline: 2.5px solid var(--hl) !important;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--hl) 28%, transparent) !important;
+    animation: dcoach-pulse 1.8s ease-in-out infinite;
+  }
+  @keyframes dcoach-pulse {
+    0%, 100% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--hl) 22%, transparent); }
+    50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--hl) 42%, transparent); }
+  }
+  @keyframes dcoach-right-pop { 0% { transform: scale(1); } 45% { transform: scale(1.03); } 100% { transform: scale(1); } }
+  @keyframes dcoach-shake { 0%, 100% { transform: translateX(0); } 22% { transform: translateX(-5px); } 48% { transform: translateX(5px); } 74% { transform: translateX(-3px); } }
+  @keyframes dcoach-flash { 0% { background: color-mix(in srgb, var(--ok) 28%, var(--sheet)); border-color: var(--ok); } 100% { background: color-mix(in srgb, var(--hl) 9%, var(--sheet)); border-color: var(--rule); } }
+  @keyframes dcoach-dot-pop { 0% { transform: scale(1); } 45% { transform: scale(1.55); } 100% { transform: scale(1); } }
+  @keyframes dcoach-slide { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes dcoach-unlock {
+    0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 0%, transparent); }
+    40% { box-shadow: 0 0 0 8px color-mix(in srgb, var(--ok) 35%, transparent); }
+    100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 0%, transparent); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :global(.coach-glow), .coach-bar.step-flash, .cdot.done-pop, .coach-text.slide-in,
+    .coach-opts :global(.coach-opt.right), .coach-opts :global(.coach-opt.wrong),
+    .demo-coach-scope.coach-unlocked { animation: none; }
+  }
+</style>

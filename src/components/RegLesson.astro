@@ -16,6 +16,7 @@ import PartRecap from './PartRecap.astro';
 import NextLesson from './NextLesson.astro';
 import RegBoard from './RegBoard.astro';
 import MultiLinear from './MultiLinear.astro';
+import PlayCoach from './PlayCoach.astro';
 import GradientDescentDemo from './GradientDescentDemo.astro';
 import RegularizationDemo from './RegularizationDemo.astro';
 import { href, common, lesson, type Lang } from '../i18n/ui';
@@ -65,9 +66,9 @@ const play = d.play;
   </LearnStep>
 
   <section class="sheet card" role="tabpanel">
-    <PlayIntro {lang} {play} heading={t.play_h} hasMissions={Boolean(play.missions?.length)} />
-    {ExtraDemo ? <ExtraDemo lang={lang} ui={d.ui} /> : multiple
-      ? <MultiLinear ui={d.ui} />
+    <PlayIntro {lang} {play} heading={t.play_h} hasMissions={Boolean(ExtraDemo || multiple || play.missions?.length)} />
+    {ExtraDemo ? <PlayCoach lang={lang} lessonKey={key}><ExtraDemo lang={lang} ui={d.ui} /></PlayCoach> : multiple
+      ? <PlayCoach lang={lang} lessonKey={key}><MultiLinear ui={d.ui} /></PlayCoach>
       : <RegBoard lang={lang} model={model} preset={play.preset as never} seed={play.seed} missions={play.missions}
           hints={{ low: play.hints.low && { max: play.hints.low.max, text: play.hints.low.text }, high: play.hints.high && { min: play.hints.high.min, text: play.hints.high.text } }} />}
     <div class="navrow"><button class="btn ghost" data-goto="0"><span class="arr">←</span> <span>{t.s1}</span></button><button class="btn" data-goto="2"><span>{t.s3}</span> <span class="arr">→</span></button></div>
