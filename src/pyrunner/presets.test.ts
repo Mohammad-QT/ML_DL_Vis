@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, inject, it, vi } from 'vitest';
 import { KEYS } from '../course';
 import * as pyClient from './client';
-import { initCodeTabs } from '../codeSync';
+import { compareExperimentMetrics, extractMetricScore, initCodeTabs } from '../codeSync';
 import { loadLessonNotebook, matchTryTargets } from './notebook';
 import { PY_PRESETS } from './presets';
 
@@ -289,13 +289,16 @@ describe('initCodeTabs collapsible step boxes and multi-cell interactions', () =
     expect(stdout.textContent).toBe('acc: 0.72');
   });
 
-  it('mounts floating guided code tutor with checklist pills, Guided/Free toggle, and minimize', () => {
+  it('mounts floating guided code tutor with SVG icon, camera lock, checklist pills, Guided/Free toggle, and minimize', () => {
     const page = readPage('learn/3-classification/knn/');
     document.body.replaceChildren(...page.body.childNodes);
     initCodeTabs();
 
+    const wrap = document.querySelector<HTMLElement>('[data-code-wrap]')!;
     const tutor = document.querySelector<HTMLElement>('[data-code-tutor]')!;
     expect(tutor).toBeTruthy();
+    expect(tutor.querySelector('svg.ct-ico')).toBeTruthy();
+    expect(tutor.textContent).not.toContain('🎓');
 
     // Activate via tabchange to Code tab (step 3)
     window.dispatchEvent(new CustomEvent('mlv:tabchange', { detail: { step: 3 } }));
@@ -305,15 +308,19 @@ describe('initCodeTabs collapsible step boxes and multi-cell interactions', () =
     expect(pills.length).toBeGreaterThanOrEqual(4);
     expect(pills[0].classList.contains('cur')).toBe(true);
 
-    // Guided mode focuses active section & dims others
+    // Guided mode focuses active section, locks & dims others
     const sections = [...document.querySelectorAll<HTMLElement>('[data-nb-sec]')];
+    expect(wrap.classList.contains('tutor-cam-lock')).toBe(true);
     expect(sections.some(s => s.classList.contains('tutor-focus'))).toBe(true);
     expect(sections.some(s => s.classList.contains('tutor-dim'))).toBe(true);
+    expect(sections.some(s => s.classList.contains('tutor-locked'))).toBe(true);
 
-    // Toggle to Free mode removes dimming
+    // Toggle to Free mode removes camera lock & dimming
     const modeBtn = tutor.querySelector<HTMLButtonElement>('[data-ct-mode]')!;
     modeBtn.click();
+    expect(wrap.classList.contains('tutor-cam-lock')).toBe(false);
     expect(sections.some(s => s.classList.contains('tutor-dim'))).toBe(false);
+    expect(sections.some(s => s.classList.contains('tutor-locked'))).toBe(false);
 
     // Minimize / Expand
     const minBtn = tutor.querySelector<HTMLButtonElement>('[data-ct-min]')!;
@@ -326,5 +333,27 @@ describe('initCodeTabs collapsible step boxes and multi-cell interactions', () =
     // Clicking a checklist pill moves focus cleanly
     pills[1].click();
     expect(tutor.querySelectorAll('.ct-pill')[1].classList.contains('cur')).toBe(true);
+  });
+
+  it('extracts and compares experiment metrics accurately (higher/lower-is-better, test priority, same threshold)', () => {
+    const before = 'Train accuracy: 99.0%\nTest accuracy: 96.5%';
+    const worse = 'Train accuracy: 98.0%\nTest accuracy: 78.0%';
+    expect(extractMetricScore(before)).toEqual({ label: 'accuracy', value: 96.5, unit: '%', lowerIsBetter: false });
+
+    const cmpWorse = compareExperimentMetrics(before, worse)!;
+    expect(cmpWorse.verdict).toBe('worse');
+    expect(cmpWorse.delta).toBe(-18.5);
+
+    const cmpBetter = compareExperimentMetrics('Test R2: 0.720', 'Test R2: 0.890')!;
+    expect(cmpBetter.verdict).toBe('better');
+    expect(cmpBetter.delta).toBe(0.17);
+
+    const cmpMae = compareExperimentMetrics('Test MAE: 12.4', 'Test MAE: 8.1')!;
+    expect(cmpMae.lowerIsBetter).toBe(true);
+    expect(cmpMae.verdict).toBe('better');
+    expect(cmpMae.delta).toBe(-4.3);
+
+    const cmpSame = compareExperimentMetrics('Test accuracy: 92.1%', 'Test accuracy: 92.3%')!;
+    expect(cmpSame.verdict).toBe('same');
   });
 });

@@ -66,3 +66,54 @@ it('draws high-contrast mistake marks for both test and training mistakes across
   // Each misclassified point draws a halo stroke + an ink stroke (2 points * 2 = 4 extra strokes).
   expect(strokeMock.mock.calls.length - baseStrokes).toBe(4);
 });
+
+it('left-click always adds (even on top of existing points), right-drag moves without context menu, and Alt-click removes', () => {
+  const ctx = mockContext();
+  const resize: Array<() => void> = [];
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => ctx as unknown as CanvasRenderingContext2D);
+  vi.spyOn(HTMLCanvasElement.prototype, 'clientWidth', 'get').mockReturnValue(200);
+  vi.spyOn(HTMLCanvasElement.prototype, 'clientHeight', 'get').mockReturnValue(200);
+  vi.spyOn(HTMLCanvasElement.prototype, 'getBoundingClientRect').mockReturnValue({
+    left: 0, top: 0, width: 200, height: 200, right: 200, bottom: 200, x: 0, y: 0, toJSON: () => ({}),
+  } as DOMRect);
+  vi.stubGlobal('ResizeObserver', class { constructor(cb: () => void) { resize.push(cb); } observe() {} });
+  vi.stubGlobal('matchMedia', () => ({ matches: false }));
+
+  const points: Point[] = [{ x: 0.5, y: 0.5, c: 0, test: false }];
+  const onAdd = vi.fn();
+  const onMove = vi.fn();
+  const onRemove = vi.fn();
+  const onDragStart = vi.fn();
+  const canvas = document.createElement('canvas');
+  const board = new Board(canvas, { points }, { onAdd, onMove, onRemove, onDragStart });
+  resize.forEach(cb => cb());
+  board.setModel({ predict: (x: number) => x });
+
+  const makeEvt = (type: string, init: Record<string, unknown>) => {
+    const ev = new MouseEvent(type, { bubbles: true, cancelable: true, ...init });
+    Object.defineProperty(ev, 'pointerType', { value: 'mouse' });
+    Object.defineProperty(ev, 'pointerId', { value: 1 });
+    return ev;
+  };
+
+  // Left-click directly on top of the existing point -> calls onAdd, NOT onMove
+  canvas.dispatchEvent(makeEvt('pointerdown', { button: 0, clientX: 100, clientY: 100 }));
+  canvas.dispatchEvent(makeEvt('pointerup', { button: 0, clientX: 100, clientY: 100 }));
+  expect(onAdd).toHaveBeenCalledTimes(1);
+  expect(onMove).not.toHaveBeenCalled();
+
+  // Right-drag on top of the existing point -> calls onDragStart + onMove, suppresses contextmenu, does NOT remove
+  canvas.dispatchEvent(makeEvt('pointerdown', { button: 2, clientX: 100, clientY: 100 }));
+  canvas.dispatchEvent(makeEvt('pointermove', { button: 2, clientX: 120, clientY: 110 }));
+  canvas.dispatchEvent(makeEvt('pointerup', { button: 2, clientX: 120, clientY: 110 }));
+  const ctxEv = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 120, clientY: 110 });
+  canvas.dispatchEvent(ctxEv);
+  expect(onDragStart).toHaveBeenCalledTimes(1);
+  expect(onMove).toHaveBeenCalledTimes(1);
+  expect(ctxEv.defaultPrevented).toBe(true);
+  expect(onRemove).not.toHaveBeenCalled();
+
+  // Alt+left-click on top of the existing point -> calls onRemove
+  canvas.dispatchEvent(makeEvt('pointerdown', { button: 0, altKey: true, clientX: 100, clientY: 100 }));
+  expect(onRemove).toHaveBeenCalledWith(0);
+});
