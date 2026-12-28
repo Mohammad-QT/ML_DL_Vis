@@ -79,6 +79,7 @@ export function warmPython(
   req: { packages: string[]; datasets: string[]; baseUrl: string },
   onState?: (state: 'warming' | 'ready') => void,
 ): void {
+  if (typeof Worker === 'undefined') return;
   const key = `${req.baseUrl}|${[...req.packages].sort().join(',')}|${[...req.datasets].sort().join(',')}`;
   if (warmedKey === key && worker && workerBase === req.baseUrl) {
     onState?.('ready');

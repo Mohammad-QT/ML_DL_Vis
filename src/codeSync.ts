@@ -142,6 +142,16 @@ export function initCodeTabs() {
       baFlip: wrap.dataset.baFlip ?? 'Flip',
       tryApply: wrap.dataset.tryApply ?? 'Apply & compare',
       tryRestore: wrap.dataset.tryRestore ?? 'Restore',
+      lang: wrap.dataset.lang === 'ar' ? 'ar' : 'en',
+      tutorFree: wrap.dataset.tutorFree ?? 'Free mode',
+      tutorGuided: wrap.dataset.tutorGuided ?? 'Guided mode',
+      tutorRun: wrap.dataset.tutorRun ?? 'Run this step',
+      tutorNext: wrap.dataset.tutorNext ?? 'Next step',
+      tutorDone: wrap.dataset.tutorDone ?? 'All steps & experiments complete!',
+      tutorMin: wrap.dataset.tutorMin ?? 'Minimize',
+      tutorOpen: wrap.dataset.tutorOpen ?? 'Guide',
+      tutorTried: wrap.dataset.tutorTried ?? 'Tried',
+      coachRetry: wrap.dataset.coachRetry ?? 'Try the other choice.',
     };
 
     const sections = [...wrap.querySelectorAll<HTMLElement>('[data-nb-sec]')];
@@ -827,5 +837,235 @@ export function initCodeTabs() {
       }
       if (changedAny && syncBadge) syncBadge.hidden = false;
     });
+
+    // Floating Guided Code Tutor: step-by-step explanations, focus/dim, checklist pills, and micro-questions
+    const tutorEl = wrap.querySelector<HTMLElement>('[data-code-tutor]');
+    if (tutorEl && !unsupported) {
+      const ctBody = tutorEl.querySelector<HTMLElement>('[data-ct-body]');
+      const ctProg = tutorEl.querySelector<HTMLElement>('[data-ct-prog]');
+      const ctModeBtn = tutorEl.querySelector<HTMLButtonElement>('[data-ct-mode]');
+      const ctMinBtn = tutorEl.querySelector<HTMLButtonElement>('[data-ct-min]');
+      const ctName = tutorEl.querySelector<HTMLElement>('[data-ct-step-name]');
+      const ctExplain = tutorEl.querySelector<HTMLElement>('[data-ct-explain]');
+      const ctQuiz = tutorEl.querySelector<HTMLElement>('[data-ct-quiz]');
+      const ctQ = tutorEl.querySelector<HTMLElement>('[data-ct-q]');
+      const ctOpts = tutorEl.querySelector<HTMLElement>('[data-ct-opts]');
+      const ctFb = tutorEl.querySelector<HTMLElement>('[data-ct-fb]');
+      const ctAction = tutorEl.querySelector<HTMLButtonElement>('[data-ct-action]');
+      const ctSkip = tutorEl.querySelector<HTMLButtonElement>('[data-ct-skip]');
+      const ctList = tutorEl.querySelector<HTMLElement>('[data-ct-list]');
+
+      interface TutorStep {
+        id: string;
+        short: string;
+        title: string;
+        explain: string;
+        secEl: HTMLElement | null;
+        tryRow?: HTMLElement | null;
+        run?: () => Promise<void>;
+        quiz?: { q: string; options: [string, string]; correct: 0 | 1 };
+        done: boolean;
+      }
+
+      const ar = labels.lang === 'ar';
+      const explainSection = (title: string): string => {
+        if (/load|data|import/i.test(title)) return ar ? 'هنا نحمّل البيانات ونجهّز المكتبات المطلوبة قبل التدريب.' : 'Loads the dataset and required libraries before training starts.';
+        if (/split/i.test(title)) return ar ? 'نقسّم البيانات إلى تدريب واختبار لنقيس الأداء على نقاط جديدة.' : 'Splits data into train and test sets so we can score unseen rows honestly.';
+        if (/scale/i.test(title)) return ar ? 'نوحّد مقياس الأعمدة حتى لا يطغى عمود كبير الأرقام على الباقي.' : 'Rescales columns onto one ruler so huge numbers do not drown out small ones.';
+        if (/fit|train|build|core/i.test(title)) return ar ? 'هذه الخطوة الأساسية: النموذج يتعلّم النمط من بيانات التدريب فقط.' : 'The core step: the model learns the pattern from training rows only.';
+        if (/evaluat|check|score|test|metric/i.test(title)) return ar ? 'نفحص دقة النموذج على بيانات الاختبار التي لم يرها أثناء التدريب.' : 'Checks how well the model generalises on unseen test rows.';
+        if (/visual|plot|see|draw/i.test(title)) return ar ? 'نرسم قرار النموذج بصريًا لنرى كيف يفصل أو يتوقّع النقاط.' : 'Draws the model decision visually so you can inspect its shape.';
+        return ar ? 'شغّل هذه الخطوة وشاهد الناتج في الأسفل لتتابع تسلسل الفكرة.' : 'Run this step and read the output below to follow how the pipeline builds up.';
+      };
+
+      const tutorSteps: TutorStep[] = [];
+      sections.forEach((sec, idx) => {
+        const indices: number[] = JSON.parse(sec.dataset.codeIndices ?? '[]');
+        if (!indices.length) return;
+        const title = sec.querySelector('.nb-sec-title')?.textContent?.trim() ?? `Step ${idx + 1}`;
+        const isCore = sec.dataset.kind === 'core' || /fit|train|build/i.test(title);
+        tutorSteps.push({
+          id: `sec-${idx}`,
+          short: String(tutorSteps.length + 1),
+          title,
+          explain: explainSection(title),
+          secEl: sec,
+          run: () => runSection(sec),
+          quiz: isCore ? {
+            q: ar ? 'على أي جزء من البيانات ندرّب النموذج في هذه الخطوة؟' : 'Which part of the dataset do we fit the model on?',
+            options: ar
+              ? ['بيانات التدريب فقط', 'بيانات الاختبار مع التدريب']
+              : ['Training data only', 'Both training and test data'],
+            correct: 0,
+          } : undefined,
+          done: false,
+        });
+      });
+
+      wrap.querySelectorAll<HTMLElement>('.colab-try .try-jump-row').forEach((row, idx) => {
+        const txt = row.querySelector('.try-jump-text')?.textContent?.trim() ?? `Try ${idx + 1}`;
+        const applyBtn = row.querySelector<HTMLButtonElement>('[data-try-apply]');
+        const jumpBtn = row.querySelector<HTMLButtonElement>('[data-try-jump]');
+        tutorSteps.push({
+          id: `try-${idx}`,
+          short: `★${idx + 1}`,
+          title: txt,
+          explain: ar ? 'جرّب هذا التعديل وقارن النتيجة قبل وبعد مباشرة!' : 'Apply this tweak and flip between Before & After right in the output!',
+          secEl: null,
+          tryRow: row,
+          run: async () => {
+            if (applyBtn) {
+              applyBtn.click();
+            } else if (jumpBtn) {
+              jumpBtn.click();
+            }
+          },
+          quiz: {
+            q: ar ? 'ما الذي يساعدك شريط «قبل / بعد» على اكتشافه؟' : 'What does the Before / After switcher help you spot?',
+            options: ar
+              ? ['أثر تغيير الإعداد أو إزالة خطوة على النتيجة', 'حذف الملف الأصلي من الجهاز']
+              : ['Exactly how that tweak changed the score or plot', 'It deletes the original notebook file'],
+            correct: 0,
+          },
+          done: false,
+        });
+      });
+
+      let curIdx = 0;
+      let guidedMode = true;
+      let minimized = false;
+      let waitingQuiz = false;
+
+      const renderTutor = (scroll = false) => {
+        const doneCount = tutorSteps.filter(s => s.done).length;
+        if (ctProg) ctProg.textContent = `${doneCount} / ${tutorSteps.length}`;
+        if (ctModeBtn) ctModeBtn.textContent = guidedMode ? labels.tutorFree : labels.tutorGuided;
+        if (ctBody) ctBody.hidden = minimized;
+        tutorEl.classList.toggle('minimized', minimized);
+        if (ctMinBtn) {
+          ctMinBtn.textContent = minimized ? '+' : '—';
+          ctMinBtn.setAttribute('aria-label', minimized ? labels.tutorOpen : labels.tutorMin);
+          ctMinBtn.title = minimized ? labels.tutorOpen : labels.tutorMin;
+        }
+
+        sections.forEach(s => s.classList.remove('tutor-focus', 'tutor-dim'));
+        const active = tutorSteps[curIdx];
+        if (!active) return;
+
+        if (guidedMode && !active.done) {
+          sections.forEach(s => {
+            if (active.secEl && s === active.secEl) s.classList.add('tutor-focus');
+            else if (active.secEl) s.classList.add('tutor-dim');
+          });
+        }
+
+        if (scroll) {
+          const targetEl = active.secEl ?? active.tryRow;
+          targetEl?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+        }
+
+        const allDone = doneCount === tutorSteps.length && tutorSteps.length > 0;
+        if (ctName) ctName.textContent = allDone ? `✓ ${labels.tutorDone}` : active.title;
+        if (ctExplain) ctExplain.textContent = allDone ? '' : active.explain;
+        if (ctAction) ctAction.hidden = allDone || waitingQuiz;
+        if (ctSkip) ctSkip.hidden = allDone;
+
+        if (ctList) {
+          ctList.replaceChildren(...tutorSteps.map((s, i) => {
+            const pill = document.createElement('button');
+            pill.type = 'button';
+            pill.className = `ct-pill${i === curIdx ? ' cur' : ''}${s.done ? ' done' : ''}`;
+            pill.textContent = s.done ? `✓ ${s.short}` : s.short;
+            pill.title = s.title;
+            pill.addEventListener('click', () => {
+              curIdx = i;
+              waitingQuiz = false;
+              if (ctQuiz) ctQuiz.hidden = true;
+              renderTutor(true);
+            });
+            return pill;
+          }));
+        }
+      };
+
+      const markStepDone = (step: TutorStep) => {
+        step.done = true;
+        if (step.tryRow) step.tryRow.classList.add('tried');
+        const nextPending = tutorSteps.findIndex((s, i) => i > curIdx && !s.done);
+        const anyPending = tutorSteps.findIndex(s => !s.done);
+        if (nextPending >= 0) curIdx = nextPending;
+        else if (anyPending >= 0) curIdx = anyPending;
+        waitingQuiz = false;
+        if (ctQuiz) ctQuiz.hidden = true;
+        renderTutor(false);
+      };
+
+      const openTutorQuiz = (step: TutorStep) => {
+        if (!step.quiz || !ctQuiz || !ctQ || !ctOpts) {
+          markStepDone(step);
+          return;
+        }
+        waitingQuiz = true;
+        ctQ.textContent = step.quiz.q;
+        if (ctFb) ctFb.textContent = '';
+        ctOpts.replaceChildren(...step.quiz.options.map((txt, oi) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'ct-opt';
+          b.textContent = txt;
+          b.addEventListener('click', () => {
+            if (oi === step.quiz!.correct) {
+              markStepDone(step);
+            } else {
+              b.classList.add('wrong');
+              if (ctFb) ctFb.textContent = labels.coachRetry;
+            }
+          });
+          return b;
+        }));
+        ctQuiz.hidden = false;
+        renderTutor(false);
+      };
+
+      ctModeBtn?.addEventListener('click', () => {
+        guidedMode = !guidedMode;
+        renderTutor(false);
+      });
+      ctMinBtn?.addEventListener('click', () => {
+        minimized = !minimized;
+        renderTutor(false);
+      });
+      ctSkip?.addEventListener('click', () => {
+        if (!tutorSteps.length) return;
+        waitingQuiz = false;
+        if (ctQuiz) ctQuiz.hidden = true;
+        curIdx = (curIdx + 1) % tutorSteps.length;
+        renderTutor(true);
+      });
+      ctAction?.addEventListener('click', async () => {
+        const step = tutorSteps[curIdx];
+        if (!step) return;
+        if (step.run) await step.run();
+        if (step.quiz) openTutorQuiz(step);
+        else markStepDone(step);
+      });
+
+      const syncTutorVis = (stepNum?: number) => {
+        const card = wrap.closest<HTMLElement>('.card');
+        const onCode = stepNum !== undefined ? stepNum === 3 : (card ? card.classList.contains('on') : true);
+        tutorEl.hidden = !onCode;
+        if (onCode) renderTutor(false);
+      };
+      syncTutorVis();
+      const onTutorTab = (ev: Event) => {
+        if (!tutorEl.isConnected) {
+          window.removeEventListener('mlv:tabchange', onTutorTab);
+          return;
+        }
+        const step = (ev as CustomEvent<{ step?: number }>).detail?.step;
+        syncTutorVis(step);
+      };
+      window.addEventListener('mlv:tabchange', onTutorTab);
+    }
   });
 }
