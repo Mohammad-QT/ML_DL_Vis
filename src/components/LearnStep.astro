@@ -1,8 +1,10 @@
 ---
 import { common, fill, learn, lesson, type Lang } from '../i18n/ui';
+import { getAnalogy } from '../learn/analogies';
 
 interface Props {
   lang: Lang;
+  lessonKey?: string;
   stepsHeading: string;
   steps: string[];
   caution: { h: string; p: string };
@@ -13,10 +15,11 @@ interface Props {
   rich?: boolean;
 }
 
-const { lang, stepsHeading, steps, caution, quick, deeper, previous, previousPlaceholder, rich } = Astro.props;
+const { lang, lessonKey, stepsHeading, steps, caution, quick, deeper, previous, previousPlaceholder, rich } = Astro.props;
 const c = common[lang];
 const t = lesson[lang];
 const l = learn[lang];
+const analogy = getAnalogy(lessonKey, lang);
 ---
 <section class="sheet card on learn-card" role="tabpanel" data-learn={quick?.scene} data-learn-words={quick?.words ? JSON.stringify(quick.words) : undefined}>
   {quick && (
@@ -29,6 +32,12 @@ const l = learn[lang];
         </div>
       </div>
       <div class="learn-simple" data-learn-simple hidden>
+        {analogy && (
+          <div class="analogy-box" data-analogy>
+            <span class="label">{c.analogy_h}</span>
+            <p>{analogy}</p>
+          </div>
+        )}
         <div class="learn-visual" data-learn-visual>
           <svg class="learn-scene" viewBox="0 0 400 300" direction="ltr" role="img" aria-label={l.animation}></svg>
         </div>
@@ -70,6 +79,12 @@ const l = learn[lang];
   <div data-learn-detailed>
     <div class:list={['read', { rich }]}>
       <h2 class="display">{t.idea_h}</h2>
+      {analogy && (
+        <div class="analogy-box" data-analogy>
+          <span class="label">{c.analogy_h}</span>
+          <p>{analogy}</p>
+        </div>
+      )}
       <slot />
     </div>
     {deeper && (
@@ -80,7 +95,10 @@ const l = learn[lang];
         </article>
         <article class="dp-card">
           <span class="label">{c.deeper_maths}</span>
-          <p set:html={deeper.maths} />
+          <details class="math-toggle">
+            <summary>{c.show_maths}</summary>
+            <p set:html={deeper.maths} />
+          </details>
         </article>
         <article class="dp-card">
           <span class="label">{c.deeper_when}</span>
@@ -176,6 +194,18 @@ const l = learn[lang];
   .deeper-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 18px 0 8px; }
   .dp-card { background: var(--paper); border: 1.5px solid var(--rule); border-radius: 14px; padding: 14px 16px; font-size: 15px; line-height: 1.5; }
   .dp-card :global(code) { font: 500 .86em var(--mono); background: var(--sheet); padding: 1px 5px; border-radius: 4px; }
+  .analogy-box {
+    background: color-mix(in srgb, var(--a) 9%, var(--sheet));
+    border: 1.5px solid color-mix(in srgb, var(--a) 36%, var(--rule));
+    border-inline-start: 4px solid var(--a);
+    border-radius: 13px; padding: 11px 15px; margin: 0 0 12px;
+    font-size: 15.5px; line-height: 1.5; color: var(--ink);
+  }
+  .analogy-box .label { margin: 0 0 4px; color: var(--a); }
+  .analogy-box p { margin: 0; }
+  .math-toggle summary { cursor: pointer; font-weight: 700; color: var(--a); font-size: 14px; padding: 2px 0; }
+  .math-toggle[open] summary { margin-bottom: 8px; }
+  .math-toggle p { margin: 0; font-family: var(--mono); font-size: 13.5px; line-height: 1.55; }
   @media (max-width: 860px) { .deeper-grid { grid-template-columns: 1fr; } }
   .learn-card[data-mode="simple"] .navrow { justify-content: flex-end; }
   [data-learn-previous][hidden] { display: none; }

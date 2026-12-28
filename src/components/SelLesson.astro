@@ -80,7 +80,7 @@ const play = d.play;
     <StepOf lang={lang} />
   </div>
 
-  <LearnStep lang={lang} stepsHeading={d.steps_h} steps={d.steps} caution={d.caution} quick={d.quick} deeper={d.deeper} rich
+  <LearnStep lang={lang} lessonKey={key} stepsHeading={d.steps_h} steps={d.steps} caution={d.caution} quick={d.quick} deeper={d.deeper} rich
     previous={prev ? { href: href(lang, prev.path), label: fill(t.prev, { m: lessonName(lang, prev) }) } : undefined}>
     <slot />
   </LearnStep>

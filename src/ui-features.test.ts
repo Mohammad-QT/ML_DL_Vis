@@ -8,7 +8,10 @@ import { afterEach, describe, expect, inject, it, vi } from 'vitest';
 import { swSource } from '../integrations/pwa.mjs';
 import { initCheckSteppers } from './checkStepper';
 import { initGlossaryDrawer } from './glossaryDrawer';
+import { KEYS } from './course';
+import { ANALOGIES } from './learn/analogies';
 import { initLessonTabs, readNavHash } from './lessonNav';
+import { buildMissionQuestion, findCoachTarget } from './playCoach';
 import { initPlayHelp } from './playHelp';
 import { initPwaUpdates } from './pwaUpdate';
 
@@ -325,6 +328,29 @@ describe('PlayIntro help button, Spotlight Coach, K-NN query mode, and top-contr
     expect(qBtn.getAttribute('aria-pressed')).toBe('true');
     expect(knn.querySelector('[data-cls="0"]')?.classList.contains('on')).toBe(false);
     expect(knn.querySelector('.side [data-role="cm"]')).toBeTruthy();
+
+    // No empty settings box on models without hyperparameters (Logistic & Linear)
+    expect(readPage('learn/3-classification/logistic/').querySelector('.ctrl-bar .pbox')).toBeNull();
+    expect(readPage('learn/2-regression/linear/').querySelector('.ctrl-bar .pbox')).toBeNull();
+
+    // Data controls split into 3 clean rows (Shapes, Actions, Display) + Skip guide + quiz container
+    for (const p of ['learn/3-classification/knn/', 'learn/2-regression/polynomial/']) {
+      const page = readPage(p);
+      expect(page.querySelectorAll('.databox .ctrl-row'), `${p} 3 ctrl rows`).toHaveLength(3);
+      expect(page.querySelector('[data-role="coach-skip"]'), `${p} skip button`).toBeTruthy();
+      expect(page.querySelector('[data-role="coach-quiz"]'), `${p} coach quiz`).toBeTruthy();
+    }
+
+    // Play coach helpers produce valid bilingual questions and map targets inside .ctrl-bar
+    const qEn = buildMissionQuestion('param<=1', 'Overfitting happens.', 'en');
+    expect(qEn.options).toHaveLength(2);
+    expect(qEn.options[qEn.correctIndex]).toBe('Overfitting happens.');
+    const qAr = buildMissionQuestion('preset:moons', 'يلتف حول الهلالين.', 'ar');
+    expect(qAr.options[qAr.correctIndex]).toBe('يلتف حول الهلالين.');
+    document.body.replaceChildren(...readPage('learn/3-classification/knn/').body.childNodes);
+    const { target, box } = findCoachTarget(document.body, 'preset:moons');
+    expect(target?.dataset.preset).toBe('moons');
+    expect(box?.classList.contains('databox')).toBe(true);
   });
 
   it('keeps the How to use toggle on non-mission Play pages', () => {
@@ -429,6 +455,22 @@ describe('Lesson tab scroll reset and language-switch state preservation', () =>
     });
     arLink.click();
     expect(arLink.href.endsWith('?a=knn&b=svm#step=2&q=1')).toBe(true);
+  });
+});
+
+describe('Learn plain-words analogies and collapsible maths', () => {
+  it('covers all 39 lessons in EN & AR and hides raw maths formulas inside a closed details toggle', () => {
+    for (const key of KEYS) {
+      expect(ANALOGIES[key]?.en?.trim(), `${key} en analogy`).toBeTruthy();
+      expect(ANALOGIES[key]?.ar?.trim(), `${key} ar analogy`).toBeTruthy();
+    }
+    for (const p of ['learn/3-classification/knn/', 'learn/3-classification/svm/', 'learn/2-regression/svr/', 'ar/learn/8-deep/ann/']) {
+      const page = readPage(p);
+      expect(page.querySelector('[data-analogy]'), `${p} analogy box`).toBeTruthy();
+      const math = page.querySelector<HTMLDetailsElement>('details.math-toggle');
+      expect(math, `${p} math toggle`).toBeTruthy();
+      expect(math!.open, `${p} math closed by default`).toBe(false);
+    }
   });
 });
 
