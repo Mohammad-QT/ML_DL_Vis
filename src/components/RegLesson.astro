@@ -167,10 +167,11 @@ const play = d.play;
   .opts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 14px; }
   .opt { text-align: start; border: 1.5px solid var(--rule); background: var(--sheet); color: var(--ink); border-radius: 14px; padding: 8px; font: 700 15px var(--body); cursor: pointer; box-shadow: 0 3px 0 var(--lift); transition: transform .12s; }
   .opt:hover { transform: translateY(-2px); }
-  .opt .nm { display: block; min-height: 22px; padding: 8px 4px 0; visibility: hidden; }
+  .opt .nm { display: block; min-height: 22px; padding: 8px 4px 0; }
+  .opt .nm b { visibility: hidden; }
   .opt .tag { font: 600 12px var(--mono); margin-inline-end: 6px; }
   .predict.done .opt { cursor: default; transform: none; }
-  .predict.done .opt .nm, .opt.wrong .nm, .opt.right .nm { visibility: visible; }
+  .predict.done .opt .nm b { visibility: visible; }
   .opt.right { border-color: var(--ok); box-shadow: 0 3px 0 var(--ok); }
   .opt.wrong { border-color: var(--bad); box-shadow: 0 3px 0 var(--bad); }
   .opt.right .tag { color: var(--ok); } .opt.wrong .tag { color: var(--bad); }
