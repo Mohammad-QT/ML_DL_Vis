@@ -208,6 +208,9 @@ export function initCodeTabs() {
       tutorGuided: wrap.dataset.tutorGuided ?? 'Guided mode',
       tutorRun: wrap.dataset.tutorRun ?? 'Run this step',
       tutorNext: wrap.dataset.tutorNext ?? 'Next step',
+      tutorContinue: wrap.dataset.tutorContinue ?? 'Continue to next step',
+      tutorInspect: wrap.dataset.tutorInspect ?? 'Output ready above — take a moment to inspect it, then continue.',
+      tutorRunning: wrap.dataset.tutorRunning ?? 'Running…',
       tutorDone: wrap.dataset.tutorDone ?? 'All steps & experiments complete!',
       tutorMin: wrap.dataset.tutorMin ?? 'Minimize',
       tutorOpen: wrap.dataset.tutorOpen ?? 'Guide',
@@ -464,6 +467,7 @@ export function initCodeTabs() {
     let execCounter = 0;
     let busy = false;
     let aborted = false;
+    let onTutorSectionDone: ((sec: HTMLElement | null) => void) | null = null;
 
     const refreshSectionStatus = (sec: HTMLElement | null) => {
       if (!sec) return;
@@ -575,6 +579,7 @@ export function initCodeTabs() {
         }
         if (res.error) cell.el.classList.add('err');
         refreshSectionStatus(cell.secEl);
+        if (!res.error) onTutorSectionDone?.(cell.secEl);
         return !res.error;
       } catch (err) {
         cell.el.classList.remove('running');
@@ -938,8 +943,10 @@ export function initCodeTabs() {
         secEl: HTMLElement | null;
         targetSec?: HTMLElement | null;
         tryRow?: HTMLElement | null;
-        run?: () => Promise<void>;
+        run?: () => Promise<boolean>;
         buildQuiz?: () => TutorQuiz;
+        ran: boolean;
+        awaitingContinue: boolean;
         done: boolean;
       }
 
@@ -1027,7 +1034,10 @@ export function initCodeTabs() {
           title,
           explain: explainSection(title),
           secEl: sec,
-          run: () => runSection(sec),
+          run: async () => {
+            await runSection(sec);
+            return !sec.classList.contains('err') && indices.every(ci => ranSet.has(ci));
+          },
           buildQuiz: isCore ? () => ({
             q: ar ? 'على أي جزء من البيانات ندرّب النموذج في هذه الخطوة؟' : 'Which part of the dataset do we fit the model on?',
             options: ar
@@ -1035,6 +1045,8 @@ export function initCodeTabs() {
               : ['Training data only', 'Both training and test data'],
             correct: 0,
           }) : undefined,
+          ran: false,
+          awaitingContinue: false,
           done: false,
         });
       });
@@ -1057,9 +1069,13 @@ export function initCodeTabs() {
           run: async () => {
             if (applyBtn) {
               await applyExperiment(applyBtn);
-            } else if (jumpBtn) {
-              jumpBtn.click();
+              return true;
             }
+            if (jumpBtn) {
+              jumpBtn.click();
+              return true;
+            }
+            return true;
           },
           buildQuiz: () => {
             const cmp = findExperimentDiff(targetCellIdx);
@@ -1073,6 +1089,8 @@ export function initCodeTabs() {
             }
             return topicFallbackQuiz(txt);
           },
+          ran: false,
+          awaitingContinue: false,
           done: false,
         });
       });
@@ -1082,6 +1100,7 @@ export function initCodeTabs() {
       let minimized = false;
       let waitingQuiz = false;
       let onCodeTab = false;
+      let runningTutorStep = false;
 
       const clearDiff = () => {
         if (!ctDiff) return;
@@ -1090,7 +1109,7 @@ export function initCodeTabs() {
         ctDiff.className = 'ct-diff';
       };
 
-      const renderTutor = (scroll = false) => {
+      const renderTutor = (scroll = false, applyCollapse = true) => {
         const doneCount = tutorSteps.filter(s => s.done).length;
         if (ctProg) ctProg.textContent = `${doneCount} / ${tutorSteps.length}`;
         if (ctModeBtn) ctModeBtn.textContent = guidedMode ? labels.tutorFree : labels.tutorGuided;
@@ -1102,46 +1121,66 @@ export function initCodeTabs() {
           ctMinBtn.title = minimized ? labels.tutorOpen : labels.tutorMin;
         }
 
-        sections.forEach(s => s.classList.remove('tutor-focus', 'tutor-dim', 'tutor-locked'));
-        tryCard?.classList.remove('tutor-focus', 'tutor-locked');
+        sections.forEach(s => s.classList.remove('tutor-focus', 'tutor-dim'));
+        tryCard?.classList.remove('tutor-focus');
 
         const active = tutorSteps[curIdx];
         const allDone = doneCount === tutorSteps.length && tutorSteps.length > 0;
-        const lockCamera = onCodeTab && guidedMode && !allDone;
-        wrap.classList.toggle('tutor-cam-lock', lockCamera);
+        const focusCollapse = onCodeTab && guidedMode && !allDone;
+        wrap.classList.toggle('tutor-focus-mode', focusCollapse);
 
         if (!active) return;
 
         const focusSec = active.secEl ?? active.targetSec ?? null;
-        if (lockCamera) {
-          sections.forEach(s => {
-            if (focusSec && s === focusSec) {
-              s.classList.add('tutor-focus');
-              setSectionOpen(s, true);
-            } else {
-              s.classList.add('tutor-dim', 'tutor-locked');
+        if (applyCollapse) {
+          if (focusCollapse) {
+            const openSet = new Set<HTMLElement>();
+            if (focusSec) openSet.add(focusSec);
+            // After running an experiment tweak, also keep sections whose outputs changed open so the user sees the new result/plot.
+            if (active.tryRow && active.ran) {
+              for (const c of cells) {
+                if (c.secEl && c.prevSnap && c.curSnap) openSet.add(c.secEl);
+              }
             }
-          });
-          if (tryCard) {
-            if (active.tryRow) tryCard.classList.add('tutor-focus');
-            else tryCard.classList.add('tutor-locked');
+            sections.forEach(s => {
+              const keepOpen = openSet.has(s);
+              setSectionOpen(s, keepOpen);
+              if (keepOpen) s.classList.add('tutor-focus');
+              else s.classList.add('tutor-dim');
+            });
+            if (tryCard && active.tryRow) tryCard.classList.add('tutor-focus');
+          } else if (onCodeTab && !guidedMode) {
+            sections.forEach(s => setSectionOpen(s, true));
+          } else if (allDone && onCodeTab) {
+            sections.forEach(s => setSectionOpen(s, true));
           }
-        } else if (guidedMode && !allDone && active.secEl) {
-          sections.forEach(s => {
-            if (s === active.secEl) s.classList.add('tutor-focus');
-            else s.classList.add('tutor-dim');
-          });
         }
 
         if (scroll) {
           const targetEl = active.secEl ?? active.tryRow ?? focusSec;
-          targetEl?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+          targetEl?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
         }
 
-        if (ctName) ctName.textContent = allDone ? `✓ ${labels.tutorDone}` : active.title;
-        if (ctExplain) ctExplain.textContent = allDone ? '' : active.explain;
-        if (ctAction) ctAction.hidden = allDone || waitingQuiz;
-        if (ctSkip) ctSkip.hidden = allDone;
+        if (ctName) ctName.textContent = allDone && !active.awaitingContinue ? `✓ ${labels.tutorDone}` : active.title;
+        if (ctExplain) {
+          ctExplain.textContent = allDone && !active.awaitingContinue
+            ? ''
+            : active.awaitingContinue
+              ? `✓ ${labels.tutorInspect}`
+              : active.explain;
+        }
+        if (ctAction) {
+          ctAction.hidden = (allDone && !active.awaitingContinue) || waitingQuiz;
+          ctAction.disabled = runningTutorStep;
+          if (runningTutorStep) {
+            ctAction.textContent = labels.tutorRunning;
+          } else if (active.awaitingContinue) {
+            ctAction.textContent = `${labels.tutorContinue} →`;
+          } else {
+            ctAction.textContent = `▶ ${labels.tutorRun}`;
+          }
+        }
+        if (ctSkip) ctSkip.hidden = allDone || active.awaitingContinue;
 
         if (ctList) {
           ctList.replaceChildren(...tutorSteps.map((s, i) => {
@@ -1155,16 +1194,16 @@ export function initCodeTabs() {
               waitingQuiz = false;
               if (ctQuiz) ctQuiz.hidden = true;
               clearDiff();
-              renderTutor(true);
+              renderTutor(true, true);
             });
             return pill;
           }));
         }
       };
 
-      const markStepDone = (step: TutorStep, scroll = true) => {
-        step.done = true;
-        if (step.tryRow) step.tryRow.classList.add('tried');
+      const advanceFromStep = (scroll = true) => {
+        const cur = tutorSteps[curIdx];
+        if (cur) cur.awaitingContinue = false;
         const nextPending = tutorSteps.findIndex((s, i) => i > curIdx && !s.done);
         const anyPending = tutorSteps.findIndex(s => !s.done);
         if (nextPending >= 0) curIdx = nextPending;
@@ -1172,26 +1211,38 @@ export function initCodeTabs() {
         waitingQuiz = false;
         if (ctQuiz) ctQuiz.hidden = true;
         clearDiff();
-        renderTutor(scroll);
+        renderTutor(scroll, true);
+      };
+
+      const pauseForInspection = (step: TutorStep) => {
+        step.done = true;
+        step.awaitingContinue = true;
+        if (step.tryRow) step.tryRow.classList.add('tried');
+        waitingQuiz = false;
+        renderTutor(false, false);
       };
 
       const openTutorQuiz = (step: TutorStep) => {
         const quiz = step.buildQuiz?.();
         if (!quiz || !ctQuiz || !ctQ || !ctOpts) {
-          markStepDone(step, true);
+          pauseForInspection(step);
           return;
         }
         waitingQuiz = true;
         clearDiff();
         ctQ.textContent = quiz.q;
         if (ctFb) ctFb.textContent = '';
-        ctOpts.replaceChildren(...quiz.options.map((txt, oi) => {
+
+        // Shuffle 2-option display order deterministically so correct answer isn't always first.
+        const order = quiz.options.length === 2 && (step.title.length % 2 === 1) ? [1, 0] : quiz.options.map((_, i) => i);
+        ctOpts.replaceChildren(...order.map(origIdx => {
+          const txt = quiz.options[origIdx];
           const b = document.createElement('button');
           b.type = 'button';
           b.className = 'ct-opt';
           b.textContent = txt;
           b.addEventListener('click', () => {
-            if (oi === quiz.correct) {
+            if (origIdx === quiz.correct) {
               ctOpts.querySelectorAll<HTMLButtonElement>('button').forEach(btn => { btn.disabled = true; });
               b.classList.add('right');
               if (ctFb) ctFb.textContent = '';
@@ -1202,12 +1253,8 @@ export function initCodeTabs() {
                 ctDiff.textContent = `${cmp.label}: ${formatVal(cmp.before, cmp.unit)} → ${formatVal(cmp.after, cmp.unit)} (${deltaStr})`;
                 ctDiff.className = `ct-diff ${cmp.verdict}`;
                 ctDiff.hidden = false;
-                step.done = true;
-                if (step.tryRow) step.tryRow.classList.add('tried');
-                renderTutor(false);
-              } else {
-                window.setTimeout(() => markStepDone(step, true), 460);
               }
+              pauseForInspection(step);
             } else {
               b.classList.remove('wrong');
               void b.offsetWidth;
@@ -1218,54 +1265,73 @@ export function initCodeTabs() {
           return b;
         }));
         ctQuiz.hidden = false;
-        renderTutor(false);
+        renderTutor(false, false);
       };
 
-      const onWheelLock = (ev: WheelEvent) => {
-        if (!wrap.isConnected) {
-          window.removeEventListener('wheel', onWheelLock);
-          return;
-        }
-        if (tutorEl.hidden || !wrap.classList.contains('tutor-cam-lock')) return;
-        if (ev.target instanceof Element && ev.target.closest('.code-ta, .py-stdout, .nb-html, .plot-lb, .code-tutor')) return;
-        const active = tutorSteps[curIdx];
-        const focusEl = active?.secEl ?? active?.tryRow ?? active?.targetSec;
-        if (!focusEl) return;
-        if (focusEl.getBoundingClientRect().height <= window.innerHeight * 0.78) {
-          ev.preventDefault();
+      const finishStepRun = (step: TutorStep) => {
+        step.ran = true;
+        // Re-apply collapse only for try steps so updated output/plot sections open right away.
+        if (step.tryRow) renderTutor(false, true);
+        if (step.buildQuiz) openTutorQuiz(step);
+        else pauseForInspection(step);
+      };
+
+      // Sync manual notebook runs so pressing Run on a cell/step directly also updates the tutor.
+      onTutorSectionDone = (sec) => {
+        if (!onCodeTab || !guidedMode || runningTutorStep || !sec) return;
+        const step = tutorSteps[curIdx];
+        if (!step || step.secEl !== sec || step.done || waitingQuiz) return;
+        const indices: number[] = JSON.parse(sec.dataset.codeIndices ?? '[]');
+        if (indices.length && indices.every(ci => ranSet.has(ci))) {
+          finishStepRun(step);
         }
       };
-      window.addEventListener('wheel', onWheelLock, { passive: false });
 
       ctModeBtn?.addEventListener('click', () => {
         guidedMode = !guidedMode;
-        renderTutor(false);
+        if (!guidedMode) {
+          sections.forEach(s => setSectionOpen(s, true));
+        }
+        renderTutor(false, true);
       });
       ctMinBtn?.addEventListener('click', () => {
         minimized = !minimized;
-        renderTutor(false);
+        renderTutor(false, false);
       });
       ctSkip?.addEventListener('click', () => {
         if (!tutorSteps.length) return;
+        const cur = tutorSteps[curIdx];
+        if (cur) cur.awaitingContinue = false;
         waitingQuiz = false;
         if (ctQuiz) ctQuiz.hidden = true;
         clearDiff();
         curIdx = (curIdx + 1) % tutorSteps.length;
-        renderTutor(true);
+        renderTutor(true, true);
       });
       ctAction?.addEventListener('click', async () => {
         const step = tutorSteps[curIdx];
-        if (!step) return;
-        if (step.run) await step.run();
-        if (step.buildQuiz) openTutorQuiz(step);
-        else markStepDone(step, true);
+        if (!step || runningTutorStep) return;
+        if (step.awaitingContinue) {
+          advanceFromStep(true);
+          return;
+        }
+        runningTutorStep = true;
+        renderTutor(false, false);
+        let ok = true;
+        try {
+          if (step.run) ok = await step.run();
+        } finally {
+          runningTutorStep = false;
+        }
+        if (ok) finishStepRun(step);
+        else renderTutor(false, false);
       });
 
       const syncTutorVis = (stepNum?: number) => {
         const card = wrap.closest<HTMLElement>('.card');
         onCodeTab = stepNum !== undefined ? stepNum === 3 : (card ? card.classList.contains('on') : true);
         tutorEl.hidden = !onCodeTab;
-        renderTutor(onCodeTab);
+        renderTutor(false, onCodeTab);
       };
       syncTutorVis();
       const onTutorTab = (ev: Event) => {

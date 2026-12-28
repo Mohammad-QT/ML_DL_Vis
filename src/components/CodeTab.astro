@@ -80,6 +80,9 @@ const arSteps = [
   data-tutor-guided={c.tutor_guided}
   data-tutor-run={c.tutor_run_step}
   data-tutor-next={c.tutor_next}
+  data-tutor-continue={c.tutor_continue}
+  data-tutor-inspect={c.tutor_inspect}
+  data-tutor-running={c.tutor_running}
   data-tutor-done={c.tutor_done_all}
   data-tutor-min={c.tutor_min}
   data-tutor-open={c.tutor_open}
@@ -681,11 +684,8 @@ const arSteps = [
   .ct-list :global(.ct-pill.cur) { background: var(--hl); border-color: var(--ink); color: #15202b; }
   .ct-list :global(.ct-pill.done) { border-color: var(--ok); color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, var(--sheet)); }
   .nb-sec.tutor-focus { border-color: var(--hl); box-shadow: 0 0 0 3px color-mix(in srgb, var(--hl) 28%, transparent); }
-  .nb-sec.tutor-dim { opacity: .55; transition: opacity .2s ease; }
-  .nb-sec.tutor-dim:hover { opacity: .9; }
-  .nb-wrap.tutor-cam-lock .nb-sec.tutor-locked { opacity: .28; pointer-events: none; filter: saturate(.35); transition: opacity .25s, filter .25s; }
-  .nb-wrap.tutor-cam-lock .nb-sec.tutor-locked .nb-sec-body { display: none; }
-  .nb-wrap.tutor-cam-lock .colab-try.tutor-locked { opacity: .28; pointer-events: none; }
+  .nb-sec.tutor-dim { opacity: .68; transition: opacity .2s ease; }
+  .nb-sec.tutor-dim:hover { opacity: 1; }
   .colab-try.tutor-focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--hl) 32%, transparent); }
 
   @keyframes ct-right-pop { 0% { transform: scale(1); } 45% { transform: scale(1.03); } 100% { transform: scale(1); } }
