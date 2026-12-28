@@ -142,11 +142,14 @@ export async function mountLearn(root: HTMLElement) {
     if (!vidStage || !pick) return;
     const iframe = document.createElement('iframe');
     iframe.className = 'vid-iframe';
-    iframe.src = `https://www.youtube-nocookie.com/embed/${pick.id}?autoplay=1&rel=0`;
+    iframe.src = `https://www.youtube-nocookie.com/embed/${pick.id}?autoplay=1&rel=0&controls=1&fs=1&playsinline=1&iv_load_policy=3`;
     iframe.title = pick.title;
     iframe.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture');
     iframe.setAttribute('allowfullscreen', '');
-    vidStage.replaceChildren(iframe);
+    const scrim = document.createElement('div');
+    scrim.className = 'vid-scrim-bottom';
+    scrim.setAttribute('aria-hidden', 'true');
+    vidStage.replaceChildren(iframe, scrim);
   }
 
   function renderVideoFacade() {
