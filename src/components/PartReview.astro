@@ -1,0 +1,309 @@
+---
+// Cumulative Part Review page: compares all algorithms in the part, connects to earlier parts,
+// highlights look-alike name traps, and runs an interactive weak-spot diagnostic + AI Agent prompt generator.
+import Base from '../layouts/Base.astro';
+import CourseNav from './CourseNav.astro';
+import PartProgress from './PartProgress.astro';
+import { common, fill, href, review as reviewText, type Lang } from '../i18n/ui';
+import { PARTS, findLesson, lessonName, partName, type PartId } from '../course';
+import { PART_REVIEWS, bi, type ReviewPartId } from '../review/data';
+import type { ClientReviewQuestion } from '../review/client';
+
+interface Props {
+  lang: Lang;
+  part: ReviewPartId;
+}
+
+const { lang, part } = Astro.props;
+const c = common[lang];
+const t = reviewText[lang];
+const data = PART_REVIEWS[part];
+const pTitle = partName(lang, part);
+const partIdx = PARTS.findIndex(p => p.id === part);
+const nextPart = PARTS[partIdx + 1];
+const nextLesson = nextPart?.lessons[0];
+
+const clientQuestions: ClientReviewQuestion[] = data.quiz.map(item => {
+  const l = findLesson(item.lessonKey)!;
+  return {
+    id: item.id,
+    lessonKey: item.lessonKey,
+    lessonName: lessonName(lang, l),
+    lessonHref: href(lang, l.path),
+    q: bi(item.q, lang),
+    options: [...item.options[lang]],
+    correct: item.correct,
+    why: bi(item.why, lang),
+  };
+});
+---
+<Base lang={lang} title={fill(t.title, { part: pTitle })} description={bi(data.summary, lang)}>
+  <nav class="crumbs" slot="crumbs">
+    <a href={href(lang)}>{c.nav_course}</a> / <span>{pTitle}</span> / <span>{fill(t.kicker, { n: part })}</span>
+  </nav>
+  <PartProgress slot="bar" lang={lang} part={part as PartId} />
+  <CourseNav slot="rail" lang={lang} current={`review/${part}`} />
+
+  <header class="rv-hero">
+    <span class="kicker mono">{fill(t.kicker, { n: part })}</span>
+    <h1 class="display">{fill(t.title, { part: pTitle })}</h1>
+    <p class="lede">{bi(data.summary, lang)}</p>
+  </header>
+
+  <section class="sheet rv-card">
+    <h2 class="display rv-h">
+      <svg class="rv-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg>
+      <span>{t.h_compare}</span>
+    </h2>
+    <div class="rv-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>{t.col_algo}</th>
+            <th>{t.col_idea}</th>
+            <th>{t.col_best}</th>
+            <th>{t.col_watch}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {data.algorithms.map(row => {
+            const l = findLesson(row.lessonKey)!;
+            return (
+              <tr>
+                <td><a class="algo-link" href={href(lang, l.path)}>{lessonName(lang, l)}</a></td>
+                <td>{bi(row.idea, lang)}</td>
+                <td>{bi(row.bestWhen, lang)}</td>
+                <td class="muted">{bi(row.watchOut, lang)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  {data.vsPrevious.length > 0 && (
+    <section class="sheet rv-card">
+      <h2 class="display rv-h">
+        <svg class="rv-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 16V4m0 0L3 8m4-4l4 4M17 8v12m0 0l4-4m-4 4l-4-4"/></svg>
+        <span>{t.h_prev}</span>
+      </h2>
+      <div class="vs-grid">
+        {data.vsPrevious.map(v => (
+          <article class="vs-box">
+            <h3>{bi(v.title, lang)}</h3>
+            <p>{bi(v.diff, lang)}</p>
+          </article>
+        ))}
+      </div>
+    </section>
+  )}
+
+  {data.lookalikes.length > 0 && (
+    <section class="sheet rv-card">
+      <h2 class="display rv-h">
+        <svg class="rv-ico warn" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4m0 4h.01M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+        <span>{t.h_traps}</span>
+      </h2>
+      <div class="trap-grid">
+        {data.lookalikes.map(tr => (
+          <article class="trap-box">
+            <div class="trap-pair"><bdi class="chip-a">{tr.a}</bdi><span class="vs-word mono">vs</span><bdi class="chip-b">{tr.b}</bdi></div>
+            <p>{bi(tr.contrast, lang)}</p>
+          </article>
+        ))}
+      </div>
+    </section>
+  )}
+
+  <section
+    class="sheet rv-card rv-quiz"
+    data-review-quiz
+    data-lang={lang}
+    data-part-title={pTitle}
+    data-questions={JSON.stringify(clientQuestions)}
+    data-q-progress={t.q_progress}
+    data-q-next={t.q_next}
+    data-q-finish={t.q_finish}
+    data-rep-score={t.rep_score}
+    data-rep-perfect={t.rep_perfect}
+    data-rep-strong-h={t.rep_strong_h}
+    data-rep-weak-h={t.rep_weak_h}
+    data-btn-lesson={t.btn_lesson}
+    data-btn-video={t.btn_video}
+    data-btn-play={t.btn_play}
+    data-agent-copy={t.agent_copy}
+    data-agent-copied={t.agent_copied}
+  >
+    <div class="rq-head">
+      <h2 class="display rv-h">
+        <svg class="rv-ico ok" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 12l2 2 4-4"/></svg>
+        <span>{t.h_quiz}</span>
+      </h2>
+      <p class="muted">{t.quiz_sub}</p>
+    </div>
+
+    <div class="rq-track" aria-hidden="true"><i data-rq-fill></i></div>
+
+    <div class="rq-stage" data-rq-stage>
+      <div class="rq-meta">
+        <span class="mono rq-prog" data-rq-progress></span>
+        <span class="rq-algo" data-rq-algo></span>
+      </div>
+      <p class="rq-q" data-rq-q></p>
+      <div class="rq-opts" data-rq-opts></div>
+      <p class="rq-fb" data-rq-fb hidden aria-live="polite"></p>
+      <div class="rq-actions">
+        <button type="button" class="btn hl" data-rq-next hidden>{t.q_next}</button>
+      </div>
+    </div>
+
+    <div class="rq-report" data-review-report hidden aria-live="polite">
+      <h3 class="display">{t.rep_h}</h3>
+      <div class="rep-score-row">
+        <b class="rep-score" data-rep-score></b>
+        <div class="rep-bar"><i data-rep-bar></i></div>
+      </div>
+      <p class="rep-perfect" data-rep-perfect hidden>{t.rep_perfect}</p>
+
+      <div class="rep-group" data-rep-weak-wrap hidden>
+        <h4>{t.rep_weak_h}</h4>
+        <div class="weak-grid" data-rep-weak></div>
+      </div>
+
+      <div class="rep-group" data-rep-strong-wrap hidden>
+        <h4>{t.rep_strong_h}</h4>
+        <div class="strong-row" data-rep-strong></div>
+      </div>
+
+      <div class="agent-box">
+        <div class="agent-head">
+          <div>
+            <h4>{t.agent_h}</h4>
+            <p class="muted">{t.agent_sub}</p>
+          </div>
+          <button type="button" class="btn hl small" data-copy-prompt>{t.agent_copy}</button>
+        </div>
+        <textarea class="agent-ta mono" data-agent-prompt readonly rows="6"></textarea>
+      </div>
+
+      <div class="rep-foot">
+        <button type="button" class="btn ghost" data-retake-review>{t.retake}</button>
+      </div>
+    </div>
+  </section>
+
+  {nextLesson ? (
+    <a class="sheet rv-next" href={href(lang, nextLesson.path)}>
+      <span class="k mono">{fill(t.next_part, { n: nextPart.id, p: partName(lang, nextPart.id) })}</span>
+      <span class="nm display">{lessonName(lang, nextLesson)}</span>
+      <span class="go btn hl" aria-hidden="true"><span class="arr">→</span></span>
+    </a>
+  ) : (
+    <a class="sheet rv-next" href={href(lang) + '#route'}>
+      <span class="k mono">{t.back_route}</span>
+      <span class="nm display">{c.nav_course}</span>
+      <span class="go btn hl" aria-hidden="true"><span class="arr">→</span></span>
+    </a>
+  )}
+</Base>
+
+<script>
+  import { initPartReviews } from '../review/client';
+  initPartReviews();
+</script>
+
+<style>
+  .rv-hero { margin-bottom: 18px; }
+  .kicker { display: inline-block; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--a); background: color-mix(in srgb, var(--a) 12%, var(--sheet)); padding: 4px 10px; border-radius: 99px; margin-bottom: 10px; }
+  :global(html[dir="rtl"]) .kicker { letter-spacing: 0; font-family: var(--body); }
+  .rv-hero h1 { font-size: clamp(28px, 4vw, 40px); line-height: 1.15; margin-bottom: 8px; }
+  .lede { font-size: 17px; color: var(--muted); max-width: 68ch; line-height: 1.5; }
+
+  .rv-card { padding: 26px 28px; margin-bottom: 18px; }
+  .rv-h { display: flex; align-items: center; gap: 9px; font-size: 24px; line-height: 1.2; margin-bottom: 14px; }
+  .rv-ico { flex: none; color: var(--a); }
+  .rv-ico.warn { color: var(--hl); }
+  .rv-ico.ok { color: var(--ok); }
+
+  .rv-scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+  th { text-align: start; font: 600 12px var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: .04em; padding: 9px 10px; border-bottom: 1.5px solid var(--rule); white-space: nowrap; }
+  :global(html[dir="rtl"]) th { letter-spacing: 0; font-family: var(--body); }
+  td { padding: 11px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; line-height: 1.45; }
+  tr:last-child td { border-bottom: 0; }
+  .algo-link { font-weight: 750; color: var(--ink); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--a) 55%, transparent); text-underline-offset: 3px; white-space: nowrap; }
+  .algo-link:hover { color: var(--a); }
+
+  .vs-grid, .trap-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; }
+  .vs-box { background: var(--paper); border: 1.5px solid var(--rule); border-inline-start: 4px solid var(--a); border-radius: 13px; padding: 14px 16px; }
+  .vs-box h3 { font-size: 16px; margin-bottom: 6px; }
+  .vs-box p { font-size: 14.5px; line-height: 1.5; color: var(--muted); margin: 0; }
+
+  .trap-box { background: color-mix(in srgb, var(--hl) 8%, var(--sheet)); border: 1.5px solid color-mix(in srgb, var(--hl) 42%, var(--rule)); border-radius: 13px; padding: 14px 16px; display: grid; gap: 8px; }
+  .trap-pair { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; font-weight: 750; font-size: 14px; }
+  .chip-a, .chip-b { background: var(--sheet); border: 1.5px solid var(--rule); padding: 2px 9px; border-radius: 8px; }
+  .vs-word { font-size: 11.5px; color: var(--muted); text-transform: uppercase; }
+  .trap-box p { margin: 0; font-size: 14.5px; line-height: 1.5; color: var(--ink); }
+
+  .rq-head { margin-bottom: 12px; }
+  .rq-head .rv-h { margin-bottom: 4px; }
+  .rq-track { height: 7px; border-radius: 99px; background: var(--rule); overflow: hidden; margin-bottom: 18px; }
+  .rq-track i { display: block; height: 100%; width: 0%; background: var(--hl); border-radius: 99px; transition: width .25s ease; }
+  .rq-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+  .rq-prog { font-size: 12.5px; color: var(--muted); font-weight: 600; }
+  .rq-algo { font-size: 12.5px; font-weight: 700; background: var(--paper); border: 1px solid var(--rule); padding: 3px 10px; border-radius: 99px; }
+  .rq-q { font: 700 20px/1.38 var(--body); margin-bottom: 12px; }
+  .rq-opts { display: grid; gap: 9px; }
+  .rq-opts :global(.rq-opt) {
+    text-align: start; border: 1.5px solid var(--rule); background: var(--sheet); color: var(--ink);
+    border-radius: 13px; padding: 13px 16px; font: 700 15.5px/1.35 var(--body); cursor: pointer;
+    box-shadow: 0 3px 0 var(--lift); transition: transform .12s, border-color .15s, background-color .15s;
+  }
+  .rq-opts :global(.rq-opt:hover:not(:disabled)) { transform: translateY(-2px); border-color: var(--hl); }
+  .rq-opts :global(.rq-opt.right) { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 15%, var(--sheet)); box-shadow: 0 3px 0 var(--ok); }
+  .rq-opts :global(.rq-opt.wrong) { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 12%, var(--sheet)); box-shadow: 0 3px 0 var(--bad); animation: rq-shake .34s ease; }
+  @keyframes rq-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 55% { transform: translateX(5px); } 80% { transform: translateX(-3px); } }
+  .rq-fb { margin-top: 12px; padding: 10px 14px; border-radius: 11px; font-size: 14.5px; line-height: 1.45; }
+  .rq-fb.ok { background: color-mix(in srgb, var(--ok) 14%, var(--sheet)); border-inline-start: 4px solid var(--ok); }
+  .rq-fb.bad { background: color-mix(in srgb, var(--bad) 12%, var(--sheet)); border-inline-start: 4px solid var(--bad); }
+  .rq-actions { margin-top: 14px; display: flex; justify-content: flex-end; }
+  .rq-stage[hidden], .rq-report[hidden], .rq-fb[hidden], .rep-group[hidden], .rep-perfect[hidden], button[hidden] { display: none; }
+
+  .rq-report h3 { font-size: 26px; margin-bottom: 10px; }
+  .rep-score-row { display: grid; gap: 8px; margin-bottom: 16px; }
+  .rep-score { font-size: 19px; }
+  .rep-bar { height: 10px; border-radius: 99px; background: var(--rule); overflow: hidden; }
+  .rep-bar i { display: block; height: 100%; width: 0%; border-radius: 99px; background: var(--ok); transition: width .35s ease; }
+  .rep-bar i[data-tone="mid"] { background: var(--hl); }
+  .rep-bar i[data-tone="low"] { background: var(--bad); }
+  .rep-perfect { background: color-mix(in srgb, var(--ok) 14%, var(--sheet)); border: 1.5px solid var(--ok); border-radius: 12px; padding: 12px 15px; font-weight: 700; margin-bottom: 14px; }
+  .rep-group { margin-bottom: 16px; }
+  .rep-group h4 { font-size: 15px; margin-bottom: 8px; }
+  .strong-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .strong-row :global(.rep-pill.strong) { background: color-mix(in srgb, var(--ok) 16%, var(--sheet)); border: 1px solid color-mix(in srgb, var(--ok) 45%, transparent); color: var(--ok); font-weight: 700; font-size: 13.5px; padding: 4px 12px; border-radius: 99px; }
+  .weak-grid { display: grid; gap: 10px; }
+  .weak-grid :global(.weak-card) { background: color-mix(in srgb, var(--bad) 8%, var(--sheet)); border: 1.5px solid color-mix(in srgb, var(--bad) 45%, var(--rule)); border-radius: 13px; padding: 12px 15px; display: grid; gap: 10px; }
+  .weak-grid :global(.weak-head) { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .weak-grid :global(.weak-stat) { font-size: 12.5px; color: var(--bad); font-weight: 700; }
+  .weak-grid :global(.weak-actions) { display: flex; flex-wrap: wrap; gap: 8px; }
+  .weak-grid :global(.weak-lnk) { text-decoration: none; font-size: 13px; }
+  .weak-grid :global(.weak-lnk.video) { border-color: var(--hl); background: color-mix(in srgb, var(--hl) 20%, var(--sheet)); }
+
+  .agent-box { background: var(--paper); border: 1.5px solid var(--rule); border-radius: 14px; padding: 14px 16px; display: grid; gap: 10px; margin-top: 14px; }
+  .agent-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .agent-head h4 { font-size: 16px; margin-bottom: 2px; }
+  .agent-head p { font-size: 13.5px; margin: 0; }
+  .agent-ta { width: 100%; border-radius: 10px; border: 1.5px solid var(--rule); background: var(--sheet); color: var(--ink); padding: 10px 12px; font-size: 12.5px; line-height: 1.5; resize: vertical; }
+  .rep-foot { margin-top: 14px; display: flex; justify-content: flex-start; }
+
+  .rv-next { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "k go" "nm go"; column-gap: 16px; align-items: center; padding: 18px 22px; text-decoration: none; border-color: var(--ink); transition: transform .12s; }
+  .rv-next:hover { transform: translateY(-2px); }
+  .rv-next .k { grid-area: k; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+  :global(html[dir="rtl"]) .rv-next .k { letter-spacing: 0; font-family: var(--body); }
+  .rv-next .nm { grid-area: nm; font-size: 24px; line-height: 1.2; }
+  .rv-next .go { grid-area: go; width: 48px; height: 48px; padding: 0; justify-content: center; font-size: 22px; pointer-events: none; }
+
+  @media (prefers-reduced-motion: reduce) { .rq-opts :global(.rq-opt.wrong) { animation: none; } }
+  @media (max-width: 720px) { .rv-card { padding: 20px 18px; } .rq-q { font-size: 17.5px; } }
+</style>

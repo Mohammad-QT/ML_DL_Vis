@@ -2,11 +2,13 @@ import { rng } from '../engine/random';
 import { fill, learn, type Lang } from '../i18n/ui';
 import type { Scene, SceneApi } from './scene';
 import { loadScene } from './scenes';
+import type { LessonVideos } from './videos';
 
 const frameTime = 4000;
 const swipeThreshold = 40;
 const modeKey = 'mlv-learn-mode';
-type Mode = 'simple' | 'detailed';
+const videoLangKey = 'mlv-video-lang';
+type Mode = 'simple' | 'detailed' | 'video';
 
 export async function mountLearn(root: HTMLElement) {
   const moduleId = root.dataset.learn;
@@ -23,6 +25,7 @@ export async function mountLearn(root: HTMLElement) {
   const heading = root.querySelector<HTMLElement>('[data-learn-heading]')!;
   const simple = root.querySelector<HTMLElement>('[data-learn-simple]')!;
   const detailed = root.querySelector<HTMLElement>('[data-learn-detailed]')!;
+  const video = root.querySelector<HTMLElement>('[data-learn-video]');
   const previous = root.querySelector<HTMLElement>('[data-learn-previous]');
   const visual = root.querySelector<HTMLElement>('[data-learn-visual]')!;
   const svg = visual.querySelector('svg')!;
@@ -111,21 +114,97 @@ export async function mountLearn(root: HTMLElement) {
     select((index + steps.length) % steps.length);
   }
 
+  let videoData: LessonVideos | undefined;
+  let activeVLang: 'en' | 'ar' = 'en';
+  const vidStage = video?.querySelector<HTMLElement>('[data-video-stage]') ?? null;
+  const facadeTemplate = vidStage?.querySelector<HTMLButtonElement>('[data-video-play]') ?? null;
+  const vidTitle = video?.querySelector<HTMLElement>('[data-video-title]') ?? null;
+  const vidNote = video?.querySelector<HTMLElement>('[data-video-note]') ?? null;
+  const vidExt = video?.querySelector<HTMLAnchorElement>('[data-video-ext]') ?? null;
+  const vidDub = video?.querySelector<HTMLElement>('[data-video-dub]') ?? null;
+  const vlangBtns = video ? [...video.querySelectorAll<HTMLButtonElement>('[data-vlang]')] : [];
+
+  if (video?.dataset.videos) {
+    try { videoData = JSON.parse(video.dataset.videos) as LessonVideos; } catch { videoData = undefined; }
+    let savedVLang: string | null = null;
+    try { savedVLang = window.localStorage.getItem(videoLangKey); } catch { /* optional */ }
+    if (lang === 'ar' && videoData?.ar) {
+      activeVLang = savedVLang === 'en' ? 'en' : 'ar';
+    } else {
+      activeVLang = 'en';
+    }
+  }
+
+  const currentVideoPick = () => (activeVLang === 'ar' && videoData?.ar ? videoData.ar : videoData?.en);
+
+  function mountVideoIframe() {
+    const pick = currentVideoPick();
+    if (!vidStage || !pick) return;
+    const iframe = document.createElement('iframe');
+    iframe.className = 'vid-iframe';
+    iframe.src = `https://www.youtube-nocookie.com/embed/${pick.id}?autoplay=1&rel=0`;
+    iframe.title = pick.title;
+    iframe.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture');
+    iframe.setAttribute('allowfullscreen', '');
+    vidStage.replaceChildren(iframe);
+  }
+
+  function renderVideoFacade() {
+    const pick = currentVideoPick();
+    if (!video || !vidStage || !facadeTemplate || !pick) return;
+    const thumb = facadeTemplate.querySelector<HTMLImageElement>('[data-video-thumb]');
+    const ch = facadeTemplate.querySelector<HTMLElement>('[data-video-ch]');
+    const dur = facadeTemplate.querySelector<HTMLElement>('[data-video-dur]');
+    if (thumb) {
+      thumb.src = `https://i.ytimg.com/vi/${pick.id}/hqdefault.jpg`;
+      thumb.alt = pick.title;
+    }
+    if (ch) ch.textContent = pick.channel;
+    if (dur) dur.textContent = pick.duration;
+    facadeTemplate.setAttribute('aria-label', `${video.dataset.playLabel ?? ui.video_play}: ${pick.title}`);
+    vidStage.replaceChildren(facadeTemplate);
+    if (vidTitle) vidTitle.textContent = pick.title;
+    if (vidNote) vidNote.textContent = lang === 'ar' ? pick.noteAr : pick.noteEn;
+    if (vidExt) vidExt.href = `https://www.youtube.com/watch?v=${pick.id}`;
+    if (vidDub) vidDub.hidden = !(lang === 'ar' && activeVLang === 'en');
+    for (const btn of vlangBtns) {
+      btn.setAttribute('aria-pressed', String(btn.dataset.vlang === activeVLang));
+    }
+  }
+
+  if (facadeTemplate && videoData) {
+    facadeTemplate.addEventListener('click', mountVideoIframe, options);
+    for (const btn of vlangBtns) {
+      btn.addEventListener('click', () => {
+        const next = btn.dataset.vlang === 'ar' ? 'ar' : 'en';
+        activeVLang = next;
+        try { window.localStorage.setItem(videoLangKey, next); } catch { /* optional */ }
+        renderVideoFacade();
+      }, options);
+    }
+    renderVideoFacade();
+  }
+
   async function setMode(value: Mode) {
-    mode = value;
-    root.dataset.mode = value;
-    simple.hidden = value !== 'simple';
-    detailed.hidden = value !== 'detailed';
-    if (previous) previous.hidden = value === 'simple';
+    const nextMode: Mode = value === 'video' && !video ? 'simple' : value;
+    mode = nextMode;
+    root.dataset.mode = nextMode;
+    simple.hidden = nextMode !== 'simple';
+    detailed.hidden = nextMode !== 'detailed';
+    if (video) {
+      video.hidden = nextMode !== 'video';
+      if (nextMode !== 'video') renderVideoFacade();
+    }
+    if (previous) previous.hidden = nextMode === 'simple';
     for (const button of modes) {
-      const active = button.dataset.learnMode === value;
+      const active = button.dataset.learnMode === nextMode;
       button.classList.toggle('on', active);
       button.setAttribute('aria-checked', String(active));
       button.tabIndex = active ? 0 : -1;
     }
     held = false;
     sync();
-    if (value === 'detailed' || scene) return;
+    if (nextMode !== 'simple' || scene) return;
 
     loading ??= (async () => {
       try {
@@ -147,7 +226,9 @@ export async function mountLearn(root: HTMLElement) {
   }
 
   function chooseMode(value: Mode) {
-    try { window.localStorage.setItem(modeKey, value); } catch { /* optional preference */ }
+    if (value === 'simple' || value === 'detailed') {
+      try { window.localStorage.setItem(modeKey, value); } catch { /* optional preference */ }
+    }
     void setMode(value);
   }
 
@@ -245,7 +326,11 @@ export async function mountLearn(root: HTMLElement) {
 
   root.style.setProperty('--frame-time', `${frameTime}ms`);
   heading.hidden = false;
-  try { if (window.localStorage.getItem(modeKey) === 'detailed') mode = 'detailed'; } catch { /* optional preference */ }
+  if (video && /[#&]view=video(?:&|$)/.test(window.location.hash)) {
+    mode = 'video';
+  } else {
+    try { if (window.localStorage.getItem(modeKey) === 'detailed') mode = 'detailed'; } catch { /* optional preference */ }
+  }
   await setMode(mode);
 
   return () => {
