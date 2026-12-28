@@ -4,10 +4,6 @@ import type { Scene, SceneApi } from './scene';
 import { loadScene } from './scenes';
 
 const frameTime = 4000;
-/** While a step is held (via arrows, dots, swipe or keyboard), it replays this often. */
-const replayTime = 3500;
-/** Hold the `before` state for this long before animating `frame(i)` on replay. */
-const replayWait = 600;
 const swipeThreshold = 40;
 const modeKey = 'mlv-learn-mode';
 type Mode = 'simple' | 'detailed';
@@ -64,20 +60,12 @@ export async function mountLearn(root: HTMLElement) {
   let held = false;
   let swipe: { id: number; x: number; y: number } | null = null;
   let advance: number | undefined;
-  let replaying: number | undefined;
-  let replayFrame: number | undefined;
   let stopLoop: (() => void) | undefined;
-  let replayToken = 0;
   let disposed = false;
 
   function stop() {
-    replayToken++;
     window.clearTimeout(advance);
     advance = undefined;
-    window.clearInterval(replaying);
-    replaying = undefined;
-    window.clearTimeout(replayFrame);
-    replayFrame = undefined;
     root.removeAttribute('data-playing');
     stopLoop?.();
     stopLoop = undefined;
@@ -88,16 +76,8 @@ export async function mountLearn(root: HTMLElement) {
     pause.textContent = autoplayOff ? ui.play : ui.pause;
     pause.setAttribute('aria-pressed', String(autoplayOff));
     pause.disabled = api.reduced;
-    if (!scene || mode !== 'simple' || !open || !visible || document.hidden || paused || api.reduced) {
+    if (!scene || mode !== 'simple' || !open || !visible || document.hidden || paused || held || api.reduced) {
       stop();
-    } else if (held) {
-      // Keep the held step replaying on a ~3.5 s cycle while holding autoplay.
-      if (advance !== undefined) stop();
-      if (replaying === undefined) {
-        replaying = window.setInterval(replay, replayTime);
-        root.setAttribute('data-playing', '');
-        stopLoop = scene.loop?.(current, api);
-      }
     } else if (advance === undefined) {
       advance = window.setTimeout(() => select((current + 1) % steps.length), frameTime);
       root.setAttribute('data-playing', '');
@@ -129,29 +109,6 @@ export async function mountLearn(root: HTMLElement) {
     held = true;
     paused = false;
     select((index + steps.length) % steps.length);
-  }
-
-  /** Jump, without animating, to the state before the current step, wait ~600 ms, then animate into the step again. */
-  function replay() {
-    if (!scene) return;
-    stopLoop?.();
-    stopLoop = undefined;
-    window.clearTimeout(replayFrame);
-    replayFrame = undefined;
-    svg.classList.add('learn-instant');
-    if (scene.before) scene.before(current, api);
-    else scene.frame((current + steps.length - 1) % steps.length, api);
-    svg.getBoundingClientRect();
-    svg.classList.remove('learn-instant');
-    const token = ++replayToken;
-    replayFrame = window.setTimeout(() => {
-      replayFrame = undefined;
-      if (disposed || token !== replayToken) return;
-      scene?.frame(current, api);
-      if (!api.reduced) {
-        stopLoop = scene?.loop?.(current, api);
-      }
-    }, replayWait);
   }
 
   async function setMode(value: Mode) {
