@@ -94,7 +94,7 @@ describe('Learn playback on built lesson pages', () => {
     const { active, dots, next, pause, prev, root, steps } = await mount();
     next.click();
     expect(active()).toBe(1);
-    expect(root.hasAttribute('data-playing')).toBe(true);
+    expect(root.hasAttribute('data-playing')).toBe(false);
     expect(pause.textContent).toBe(learn.en.play);
     expect(pause.getAttribute('aria-pressed')).toBe('true');
     vi.advanceTimersByTime(10000);
@@ -161,37 +161,29 @@ describe('Learn playback on built lesson pages', () => {
     expect(ar.active()).toBe(0);
   });
 
-  it('replays the held step: shows before(i) instantly, waits 600 ms, then animates frame(i) and restarts loop(i)', async () => {
+  it('settles a held step on its final phase without replaying or looping', async () => {
     const setIntervalSpy = vi.spyOn(window, 'setInterval');
-    const clearIntervalSpy = vi.spyOn(window, 'clearInterval');
-    const { dots, svg } = await mount('cnn');
+    const { active, dots, pause, root, svg } = await mount('cnn');
     const add = vi.spyOn(svg.classList, 'add');
-    const remove = vi.spyOn(svg.classList, 'remove');
 
-    dots[0].click();
     setIntervalSpy.mockClear();
-    clearIntervalSpy.mockClear();
+    dots[0].click();
+    expect(active()).toBe(0);
+    expect(root.hasAttribute('data-playing')).toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
 
-    // First replay fires at 3500 ms: rewinds instantly, stops loop, waits 600 ms before frame + loop.
-    vi.advanceTimersByTime(3500);
-    expect(add.mock.calls.filter(([name]) => name === 'learn-instant')).toHaveLength(1);
-    expect(remove.mock.calls.filter(([name]) => name === 'learn-instant')).toHaveLength(1);
-    expect(svg.classList.contains('learn-instant')).toBe(false);
-    expect(clearIntervalSpy).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(10000);
+    expect(add.mock.calls.filter(([name]) => name === 'learn-instant')).toHaveLength(0);
     expect(setIntervalSpy).not.toHaveBeenCalled();
+    expect(active()).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
 
-    vi.advanceTimersByTime(599);
-    expect(setIntervalSpy).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(1);
+    // Clicking Play resumes autoplay and the CNN scan loop
+    pause.click();
+    expect(root.hasAttribute('data-playing')).toBe(true);
     expect(setIntervalSpy.mock.calls.filter(([, delay]) => delay === 65)).toHaveLength(1);
-    expect(svg.querySelector('.scene-filter')!.getAttribute('x')).toBe('30');
-
-    // Second cycle at 7000 ms (2900 ms later) + 600 ms.
-    vi.advanceTimersByTime(2900);
-    expect(add.mock.calls.filter(([name]) => name === 'learn-instant')).toHaveLength(2);
-    expect(clearIntervalSpy).toHaveBeenCalledTimes(2);
-    vi.advanceTimersByTime(600);
-    expect(setIntervalSpy.mock.calls.filter(([, delay]) => delay === 65)).toHaveLength(2);
+    vi.advanceTimersByTime(4000);
+    expect(active()).toBe(1);
   });
 
   it('persists the view across lessons and languages', async () => {

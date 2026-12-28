@@ -493,3 +493,34 @@ describe('Compare page Back to lesson and Next lesson navigation', () => {
     }
   });
 });
+
+describe('UX polish: compact expandable DT, Predict privacy, and zero emojis', () => {
+  it('places the Decision Tree inside the sidebar with an inline-SVG expand button (EN & AR)', () => {
+    for (const p of ['learn/3-classification/tree/', 'ar/learn/3-classification/tree/']) {
+      const page = readPage(p);
+      const treeViz = page.querySelector('.side [data-role="treeviz"]');
+      expect(treeViz, `${p} treeviz in .side`).toBeTruthy();
+      const btn = treeViz!.querySelector('[data-role="tree-expand"]');
+      expect(btn, `${p} tree-expand button`).toBeTruthy();
+      expect(btn!.getAttribute('aria-expanded')).toBe('false');
+      expect(btn!.querySelector('svg.tv-ico')).toBeTruthy();
+    }
+  });
+
+  it('keeps Predict model names hidden on wrong clicks in Lesson and RegLesson styles', () => {
+    for (const file of ['src/components/Lesson.astro', 'src/components/RegLesson.astro']) {
+      const src = readFileSync(join(process.cwd(), file), 'utf8');
+      expect(src, `${file} no wrong-click name leak`).not.toContain('.opt.wrong .nm');
+      expect(src, `${file} no right-click name leak`).not.toContain('.opt.right .nm');
+      expect(src, `${file} reveals only when done`).toContain('.predict.done .opt .nm b { visibility: visible; }');
+    }
+  });
+
+  it('contains zero graduation-cap or lightning emojis in CodeTab.astro and codeSync.ts', () => {
+    for (const file of ['src/components/CodeTab.astro', 'src/codeSync.ts']) {
+      const src = readFileSync(join(process.cwd(), file), 'utf8');
+      expect(src, `${file} no 🎓`).not.toContain('🎓');
+      expect(src, `${file} no ⚡`).not.toContain('⚡');
+    }
+  });
+});
