@@ -47,5 +47,5 @@ it('keeps Simple steps and scenes in sync across both languages', async () => {
   expect(converted.get('regression/linear.mdx')).toBe('linear');
   expect(converted.get('regression/multiple.mdx')).toBe('multiple');
   expect(converted.get('nlp/sentiment.mdx')).toBe('sentiment');
-  expect(converted.size).toBe(39);
+  expect(converted.size).toBe(41);
 });

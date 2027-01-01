@@ -260,6 +260,58 @@ export const DEMO_MISSIONS: Record<string, DemoMissionStep[]> = {
       wrong: { en: 'DBSCAN only works on straight lines.', ar: 'DBSCAN يعمل فقط على الخطوط المستقيمة.' },
     },
   ],
+  '4/grid': [
+    {
+      id: 'gr-size',
+      selector: '[data-grid-size]',
+      event: 'input',
+      text: { en: 'Slide Grid size to make cells finer or coarser.', ar: 'حرّك منزلق «حجم الشبكة» لتكبير أو تصغير الخلايا.' },
+      done: { en: 'Finer cells trace edges tightly, while coarser cells merge fast.', ar: 'الخلايا الأصغر ترسم الحواف بدقة أكبر، بينما الأكبر تدمج بسرعة.' },
+      wrong: { en: 'Grid size never changes how clusters are merged.', ar: 'حجم الشبكة لا يؤثر على دمج المجموعات أبدًا.' },
+    },
+    {
+      id: 'gr-min',
+      selector: '[data-grid-minpts]',
+      event: 'input',
+      text: { en: 'Raise Min points/cell to filter out sparse noise cells.', ar: 'ارفع «أقل نقاط/خلية» لتصفية الخلايا المتفرقة كضوضاء.' },
+      done: { en: 'Cells below the threshold drop out, leaving only dense cores.', ar: 'الخلايا الأقل من الحد تُستبعد وتبقى الكتل الكثيفة فقط.' },
+      wrong: { en: 'Raising Min points forces sparse cells to turn dense.', ar: 'رفع الحد يحوّل الخلايا الفارغة إلى كثيفة.' },
+    },
+    {
+      id: 'gr-pre',
+      selector: '[data-grid-preset]',
+      event: 'change',
+      text: { en: 'Switch the dataset preset to test grid boundaries.', ar: 'بدّل شكل البيانات لاختبار حدود الشبكة.' },
+      done: { en: 'Grid cells adapt instantly by recounting cells — zero pairwise distances.', ar: 'تتحدّث الشبكة فورًا بإعادة عدّ الخلايا دون حساب المسافة بين كل نقطتين.' },
+      wrong: { en: 'Grid clustering recomputes every pair of points.', ar: 'التجميع الشبكي يحسب المسافة بين كل زوج نقاط.' },
+    },
+  ],
+  '4/gmm': [
+    {
+      id: 'gmm-step',
+      selector: '[data-gmm-step]',
+      event: 'click',
+      text: { en: 'Click Re-seed then Step EM to watch ellipses stretch and tilt.', ar: 'اضغط «خطوة EM» لترى الأشكال البيضاوية تتمدّد وتميل.' },
+      done: { en: 'Each EM iteration scores soft probabilities (E) and reshapes ovals (M).', ar: 'كل خطوة EM تحسب الاحتمالات الناعمة (E) وتعيد تشكيل البيضاوي (M).' },
+      wrong: { en: 'EM keeps every oval frozen as a fixed circle.', ar: 'EM تجمّد كل شكل بيضاوي كدائرة ثابتة.' },
+    },
+    {
+      id: 'gmm-pre',
+      selector: '[data-gmm-preset]',
+      event: 'change',
+      text: { en: 'Switch preset to Overlapping blobs to inspect soft splits.', ar: 'بدّل البيانات إلى «كتل متداخلة» لفحص الاحتمالات المشتركة.' },
+      done: { en: 'Borderline points show soft probability splits like 60% / 40%.', ar: 'النقاط الحدودية تعرض احتمالات مشتركة مثل 60% / 40%.' },
+      wrong: { en: 'GMM deletes all overlapping points automatically.', ar: 'GMM تحذف كل النقاط المتداخلة تلقائيًا.' },
+    },
+    {
+      id: 'gmm-k',
+      selector: '[data-gmm-k]',
+      event: 'input',
+      text: { en: 'Change Gaussians (K) and watch the log-likelihood curve respond.', ar: 'غيّر عدد التوزيعات (K) وراقب منحنى الأرجحية.' },
+      done: { en: 'Each Gaussian adds its own centre, covariance ellipse, and weight.', ar: 'كل توزيع يضيف مركزًا وشكل تباين ووزنًا خاصًا به.' },
+      wrong: { en: 'K has zero effect on the number of ellipses.', ar: 'تغيير K لا يغيّر عدد الأشكال البيضاوية.' },
+    },
+  ],
   '5/apriori': [
     {
       id: 'ap-sup',

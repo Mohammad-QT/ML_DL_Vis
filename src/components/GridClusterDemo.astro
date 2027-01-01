@@ -1,0 +1,132 @@
+---
+import { gridCluster } from '../engine/grid-clustering';
+import { GRID_INITIAL, GRID_PRESETS, GRID_SIZE, gridInk, gridPoints } from '../clustering/grid';
+import type { Lang } from '../i18n/ui';
+
+interface Props { lang: Lang; ui: Record<string, string>; figure?: boolean }
+const { lang, ui, figure = false } = Astro.props;
+const { preset, gridSize, minPts } = GRID_INITIAL;
+const points = gridPoints(preset);
+const result = gridCluster(points, gridSize, minPts);
+const step = GRID_SIZE / gridSize;
+const integer = new Intl.NumberFormat(lang);
+---
+<div
+  class:list={['grid-demo', { figure }]}
+  data-grid-cluster={figure ? undefined : ''}
+  data-grid-figure={figure ? '' : undefined}
+  data-grid-lang={lang}
+  data-grid-dense={ui.cell_dense}
+  data-grid-sparse={ui.cell_sparse}
+  data-grid-empty={ui.cell_hint}
+  data-grid-cell={ui.cell_fmt}
+>
+  {!figure && <div class="controls">
+    <label>{ui.preset}
+      <select data-grid-preset>
+        {GRID_PRESETS.map(id => <option value={id} selected={id === preset}>{ui[id]}</option>)}
+      </select>
+    </label>
+    <label>{ui.grid_size}
+      <input type="range" min="4" max="12" step="1" value={gridSize} dir="ltr" data-grid-size />
+      <output data-grid-size-value>{integer.format(gridSize)}×{integer.format(gridSize)}</output>
+    </label>
+    <label>{ui.minpts}
+      <input type="range" min="1" max="8" step="1" value={minPts} dir="ltr" data-grid-minpts />
+      <output data-grid-minpts-value>{integer.format(minPts)}</output>
+    </label>
+    <button class="chip act" type="button" data-grid-reset>{ui.reset}</button>
+  </div>}
+  <div class="plots">
+    <svg
+      class="board"
+      viewBox={`0 0 ${GRID_SIZE} ${GRID_SIZE}`}
+      data-grid-board
+      role="img"
+      aria-label={figure ? ui.figure_board : ui.board}
+      tabindex={figure ? undefined : 0}
+    >
+      <g class="grid-lines" data-grid-lines>
+        {Array.from({ length: gridSize - 1 }, (_, i) => {
+          const offset = (i + 1) * step;
+          return <>
+            <line x1={offset} y1="0" x2={offset} y2={GRID_SIZE} />
+            <line x1="0" y1={offset} x2={GRID_SIZE} y2={offset} />
+          </>;
+        })}
+      </g>
+      <g data-grid-cells>
+        {result.cells.filter(c => c.dense).map(cell => (
+          <>
+            <rect
+              x={cell.col * step + 0.75}
+              y={cell.row * step + 0.75}
+              width={step - 1.5}
+              height={step - 1.5}
+              rx="3"
+              fill={gridInk(cell.cluster)}
+              fill-opacity="0.20"
+              stroke={gridInk(cell.cluster)}
+              stroke-width="1.4"
+            />
+            {!figure && <text class="cell-cnt" x={cell.col * step + step - 4} y={cell.row * step + 11} text-anchor="end">{cell.count}</text>}
+          </>
+        ))}
+      </g>
+      <g data-grid-marks>
+        {points.map((pt, idx) => {
+          const label = result.labels[idx];
+          const color = gridInk(label);
+          return label < 0
+            ? <path d="M-2.5-2.5l5 5M2.5-2.5l-5 5" transform={`translate(${pt.x * GRID_SIZE} ${pt.y * GRID_SIZE})`} stroke={color} stroke-width="1.5" fill="none" />
+            : <circle cx={pt.x * GRID_SIZE} cy={pt.y * GRID_SIZE} r="3.5" fill={color} stroke="var(--sheet)" stroke-width="1.2" />;
+        })}
+      </g>
+      {!figure && <rect class="focus-cell" x="0" y="0" width="0" height="0" rx="3" data-grid-focus data-grid-hidden />}
+    </svg>
+    {!figure && <div class="key">
+      <div class="state" role="status">
+        <div>{ui.clusters}: <b data-grid-clusters>{integer.format(result.count)}</b></div>
+        <div>{ui.dense_cells}: <b data-grid-dense-count>{integer.format(result.denseCells)}</b></div>
+        <div>{ui.noise_count}: <b data-grid-noise>{integer.format(result.noise)}</b></div>
+      </div>
+      <div class="inspector" data-grid-cell-info role="status">{ui.cell_hint}</div>
+      <ul class="legend muted">
+        <li><span class="swatch dense"></span>{ui.leg_dense}</li>
+        <li><span class="swatch sparse"></span>{ui.leg_sparse}</li>
+      </ul>
+    </div>}
+  </div>
+</div>
+
+<style>
+  .plots { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 14px; margin-top: 12px; align-items: start; }
+  .figure .plots { display: block; margin: 0; }
+  .board { display: block; width: 100%; height: auto; aspect-ratio: 1; border: 1.5px solid var(--rule); background: var(--sheet); }
+  .figure .board { cursor: default; }
+  .grid-demo:not(.figure) .board { cursor: crosshair; touch-action: none; }
+  .grid-lines line { stroke: var(--muted); opacity: .26; stroke-width: 1; }
+  :global(.cell-cnt) { font: 700 9.5px var(--mono); fill: var(--ink); opacity: .88; paint-order: stroke; stroke: var(--sheet); stroke-width: 3px; stroke-linejoin: round; pointer-events: none; }
+  .focus-cell { fill: var(--hl); fill-opacity: .18; stroke: var(--ink); stroke-width: 2; stroke-dasharray: 4 2; pointer-events: none; }
+  .focus-cell[data-grid-hidden] { display: none; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .controls label { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .controls select { color: var(--ink); background: var(--sheet); border: 1px solid var(--rule); border-radius: 7px; padding: 5px; font: inherit; }
+  input { width: 96px; accent-color: var(--a); }
+  output, .state { font: 600 13px var(--mono); }
+  .state { display: grid; gap: 6px; }
+  .key { background: var(--paper); border: 1.5px solid var(--rule); border-radius: 12px; padding: 12px; min-width: 0; display: grid; gap: 10px; }
+  .inspector { font: 600 12.5px/1.45 var(--mono); background: var(--sheet); border: 1px solid var(--rule); border-radius: 9px; padding: 8px 10px; color: var(--ink); }
+  :global(html[dir="rtl"]) .inspector { font-family: var(--body); }
+  .legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; font-size: 13px; }
+  .legend li { display: flex; align-items: center; gap: 7px; }
+  .swatch { width: 14px; height: 14px; border-radius: 4px; display: inline-block; flex: none; }
+  .swatch.dense { background: color-mix(in srgb, var(--a) 28%, var(--sheet)); border: 1.5px solid var(--a); }
+  .swatch.sparse { background: var(--sheet); border: 1.5px dashed var(--muted); }
+  @media (max-width: 650px) { .plots { grid-template-columns: 1fr; } }
+</style>
+
+<script>
+  import { mountGridCluster } from '../clustering/grid';
+  document.querySelectorAll<HTMLElement>('[data-grid-cluster]').forEach(mountGridCluster);
+</script>

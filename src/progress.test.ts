@@ -153,7 +153,9 @@ describe('course', () => {
     expect(nextLesson('3/forest')?.key).toBe('4/kmeans');
     expect(nextLesson('4/kmeans')?.key).toBe('4/hierarchical');
     expect(nextLesson('4/hierarchical')?.key).toBe('4/dbscan');
-    expect(nextLesson('4/dbscan')?.key).toBe('5/apriori');
+    expect(nextLesson('4/dbscan')?.key).toBe('4/grid');
+    expect(nextLesson('4/grid')?.key).toBe('4/gmm');
+    expect(nextLesson('4/gmm')?.key).toBe('5/apriori');
     expect(nextLesson('5/apriori')?.key).toBe('5/eclat');
     expect(nextLesson('5/eclat')?.key).toBe('6/ucb');
     expect(nextLesson('6/ucb')?.key).toBe('6/thompson');
@@ -174,7 +176,9 @@ describe('course', () => {
     expect(previousLesson('4/kmeans')?.key).toBe('3/forest');
     expect(previousLesson('4/hierarchical')?.key).toBe('4/kmeans');
     expect(previousLesson('4/dbscan')?.key).toBe('4/hierarchical');
-    expect(previousLesson('5/apriori')?.key).toBe('4/dbscan');
+    expect(previousLesson('4/grid')?.key).toBe('4/dbscan');
+    expect(previousLesson('4/gmm')?.key).toBe('4/grid');
+    expect(previousLesson('5/apriori')?.key).toBe('4/gmm');
     expect(previousLesson('5/eclat')?.key).toBe('5/apriori');
     expect(previousLesson('6/ucb')?.key).toBe('5/eclat');
     expect(previousLesson('6/thompson')?.key).toBe('6/ucb');

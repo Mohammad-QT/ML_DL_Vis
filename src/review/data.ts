@@ -513,6 +513,18 @@ export const PART_REVIEWS: Record<ReviewPartId, PartReviewData> = {
         bestWhen: { en: 'Weird curved shapes and messy outlier points.', ar: 'أشكال منحنية غريبة وفيها نقاط شاذة كثير.' },
         watchOut: { en: 'Sensitive to epsilon radius and uneven cluster density.', ar: 'حسّاس لقيمة نصف القطر وتفاوت الكثافة بين المجموعات.' },
       },
+      {
+        lessonKey: '4/grid',
+        idea: { en: 'Slices space into cells, summarises each once, and merges dense squares.', ar: 'بتقسّم المساحة لمربّعات، بتلخّص كل خلية مرّة واحدة، وبتدمج الخلايا الكثيفة.' },
+        bestWhen: { en: 'Huge spatial datasets needing ultra-fast O(cells) clustering.', ar: 'بيانات مكانية ضخمة بتحتاج سرعة عالية تعتمد على الخلايا لا النقاط.' },
+        watchOut: { en: 'Coarse rectangular cells can blur diagonal or curved edges.', ar: 'الخلايا الكبيرة المستطيلة ممكن تضعف دقة الحواف المنحنية.' },
+      },
+      {
+        lessonKey: '4/gmm',
+        idea: { en: 'Fits flexible Gaussian ellipses and outputs soft probabilities per point.', ar: 'بتطابق أشكالًا بيضاوية غاوسية وبتعطي احتمالات انتماء ناعمة لكل نقطة.' },
+        bestWhen: { en: 'Stretched, tilted, or overlapping clusters needing confidence scores.', ar: 'مجموعات ممدّدة أو متداخلة وبدك نسبة احتمال لكل نقطة.' },
+        watchOut: { en: 'Needs K upfront and can stall in a local optimum from bad starts.', ar: 'بتحتاج تحديد K مسبقًا وممكن توقف عند حل محلي ببداية ضعيفة.' },
+      },
     ],
     vsPrevious: [
       {
@@ -538,6 +550,14 @@ export const PART_REVIEWS: Record<ReviewPartId, PartReviewData> = {
         contrast: {
           en: 'A Dendrogram merges unlabelled clusters by distance. A Decision Tree asks yes/no questions to predict known labels.',
           ar: 'الـ Dendrogram بدمج مجموعات بدون تسميات حسب المسافة. شجرة القرار بتسأل نعم/لا لتوقّع تسمية معروفة.',
+        },
+      },
+      {
+        a: 'K-Means (Hard)',
+        b: 'GMM (Soft)',
+        contrast: {
+          en: 'K-Means draws circular hard borders (100% in one group). GMM fits tilted Gaussian ellipses and gives soft probability splits (e.g. 64% / 36%).',
+          ar: 'K-Means بترسم حدود دائرية قاطعة (100% لمجموعة واحدة). أما GMM فترسم أشكالًا بيضاوية مائلة وتعطي احتمالات ناعمة (مثل 64% / 36%).',
         },
       },
     ],
@@ -596,6 +616,34 @@ export const PART_REVIEWS: Record<ReviewPartId, PartReviewData> = {
         why: {
           en: 'K-Means picks K clusters in unlabelled data; K-NN polls K already-labelled neighbors.',
           ar: 'في K-Means بتحدد عدد المجموعات، وفي K-NN بتحدد عدد الجيران المصنّفين اللي بصوّتوا.',
+        },
+      },
+      {
+        id: 'p4-q5',
+        lessonKey: '4/grid',
+        q: { en: 'You must cluster 5 million GPS sensor points rapidly using pre-computed rectangular cell summaries. Which method fits?', ar: 'عندك 5 ملايين نقطة GPS وبدك تجمّعها بسرعة رهيبة باستخدام ملخصات مربعات الشبكة. أي طريقة تناسبك؟' },
+        options: {
+          en: ['Grid-Based clustering (STING)', 'Hierarchical dendrogram', 'K-NN classifier'],
+          ar: ['التجميع الشبكي (STING)', 'التجميع الهرمي (Dendrogram)', 'مصنّف K-NN'],
+        },
+        correct: 0,
+        why: {
+          en: 'Grid-Based clustering summarises cells once so runtime scales with the grid size, not all 5 million pairwise distances.',
+          ar: 'التجميع الشبكي بلخّص الخلايا مرّة واحدة فتعتمد سرعته على عدد الخلايا بدل ملايين المسافات.',
+        },
+      },
+      {
+        id: 'p4-q6',
+        lessonKey: '4/gmm',
+        q: { en: 'Two stretched diagonal clusters overlap, and you need soft probabilities (e.g. 60% A, 40% B) per point. Pick one.', ar: 'مجموعتان ممدّدتان بشكل مائل ومتداخلتان، وتحتاج احتمالات ناعمة (مثل 60% أ، 40% ب) لكل نقطة. مين بتختار؟' },
+        options: {
+          en: ['K-Means', 'Gaussian Mixture Models (GMM)', 'Apriori rules'],
+          ar: ['K-Means', 'نماذج الخليط الغاوسي (GMM)', 'قواعد Apriori'],
+        },
+        correct: 1,
+        why: {
+          en: 'GMM is model-based and probabilistic: it fits tilted covariance ellipses and returns soft membership probabilities.',
+          ar: 'GMM قائمة على النماذج الاحتمالية: تطابق أشكالًا بيضاوية مائلة وتعطي احتمالات انتماء ناعمة.',
         },
       },
     ],

@@ -1,0 +1,132 @@
+---
+import { componentEllipse, initGmm, runGmm } from '../engine/gmm';
+import { GMM_INITIAL, GMM_PRESETS, GMM_SIZE, gmmInk, gmmPoints } from '../clustering/gmm';
+import type { Lang } from '../i18n/ui';
+
+interface Props { lang: Lang; ui: Record<string, string>; figure?: boolean }
+const { lang, ui, figure = false } = Astro.props;
+const { preset, k, seed } = GMM_INITIAL;
+const points = gmmPoints(preset);
+const converged = runGmm(points, initGmm(points, k, seed));
+const integer = new Intl.NumberFormat(lang);
+const grid = Array.from({ length: 9 }, (_, i) => ((i + 1) * GMM_SIZE) / 10)
+  .map(o => `M${o} 0V${GMM_SIZE}M0 ${o}H${GMM_SIZE}`).join('');
+---
+<div
+  class:list={['gmm-demo', { figure }]}
+  data-gmm={figure ? undefined : ''}
+  data-gmm-figure={figure ? '' : undefined}
+  data-gmm-lang={lang}
+  data-gmm-status={ui.status}
+  data-gmm-done={ui.done}
+  data-gmm-cluster={ui.gaussian_n}
+  data-gmm-soft={ui.soft_tag}
+  data-gmm-certain={ui.certain_tag}
+>
+  {!figure && <div class="controls">
+    <label>{ui.preset}
+      <select data-gmm-preset>
+        {GMM_PRESETS.map(id => <option value={id} selected={id === preset}>{ui[id]}</option>)}
+      </select>
+    </label>
+    <label>{ui.k}
+      <input type="range" min="1" max="5" step="1" value={k} dir="ltr" data-gmm-k />
+      <output data-gmm-k-value>{integer.format(k)}</output>
+    </label>
+    <button class="btn" type="button" data-demo-primary data-gmm-run>{ui.run}</button>
+    <button class="chip act" type="button" data-gmm-step>{ui.step}</button>
+    <button class="chip act" type="button" data-gmm-reseed>{ui.reseed}</button>
+    <button class="chip act" type="button" data-gmm-reset>{ui.reset}</button>
+  </div>}
+  <div class="plots">
+    <svg
+      class="board"
+      viewBox={`0 0 ${GMM_SIZE} ${GMM_SIZE}`}
+      data-gmm-board
+      role="img"
+      aria-label={figure ? ui.figure_board : ui.board}
+      tabindex={figure ? undefined : 0}
+    >
+      <path class="grid" d={grid} />
+      <g data-gmm-ellipses>
+        {converged.components.map((comp, idx) => {
+          const g = componentEllipse(comp);
+          const color = gmmInk(idx);
+          const cx = g.cx * GMM_SIZE;
+          const cy = g.cy * GMM_SIZE;
+          const rot = `rotate(${g.angleDeg.toFixed(1)} ${cx.toFixed(1)} ${cy.toFixed(1)})`;
+          return <>
+            <ellipse cx={cx} cy={cy} rx={Math.max(4, g.rx * 2 * GMM_SIZE)} ry={Math.max(4, g.ry * 2 * GMM_SIZE)} transform={rot} fill={color} fill-opacity="0.10" stroke={color} stroke-width="1.3" stroke-dasharray="4 3" />
+            <ellipse cx={cx} cy={cy} rx={Math.max(3, g.rx * GMM_SIZE)} ry={Math.max(3, g.ry * GMM_SIZE)} transform={rot} fill={color} fill-opacity="0.18" stroke={color} stroke-width="2" />
+            <path d={`M${cx - 5} ${cy}h10M${cx} ${cy - 5}v10`} stroke={color} stroke-width="2.2" stroke-linecap="round" />
+          </>;
+        })}
+      </g>
+      <g data-gmm-marks>
+        {points.map((pt, idx) => {
+          const row = converged.responsibilities[idx] ?? [];
+          const best = converged.labels[idx] ?? 0;
+          const maxP = row.length ? Math.max(...row) : 1;
+          const color = gmmInk(best);
+          return <g>
+            {maxP < 0.85 && <circle cx={pt.x * GMM_SIZE} cy={pt.y * GMM_SIZE} r="6" fill="none" stroke="var(--hl)" stroke-width="1.8" />}
+            <circle cx={pt.x * GMM_SIZE} cy={pt.y * GMM_SIZE} r="3.6" fill={color} fill-opacity={Math.max(0.45, maxP)} stroke="var(--sheet)" stroke-width="1.2" />
+          </g>;
+        })}
+      </g>
+      {!figure && <circle class="focus-dot" cx="0" cy="0" r="9" data-gmm-focus data-gmm-hidden />}
+    </svg>
+
+    {!figure && <div class="side-stack">
+      <div class="panel">
+        <b>{ui.prob_h}</b>
+        <small class="muted">{ui.prob_note}</small>
+        <div class="probs" data-gmm-probs></div>
+      </div>
+      <div class="panel">
+        <b>{ui.ll_h}</b>
+        <svg class="ll-svg" viewBox="0 0 280 96" role="img" aria-label={ui.ll_h} data-gmm-ll></svg>
+        <small class="muted">{ui.ll_note}</small>
+      </div>
+    </div>}
+  </div>
+  {!figure && <p class="muted state" data-gmm-state role="status"></p>}
+</div>
+
+<style>
+  .plots { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 14px; margin-top: 12px; align-items: start; }
+  .figure .plots { display: block; margin: 0; }
+  .board { display: block; width: 100%; height: auto; aspect-ratio: 1; border: 1.5px solid var(--rule); background: var(--sheet); }
+  .figure .board { cursor: default; }
+  .gmm-demo:not(.figure) .board { cursor: crosshair; touch-action: none; }
+  .grid { fill: none; stroke: var(--muted); opacity: .15; }
+  .focus-dot { fill: none; stroke: var(--ink); stroke-width: 2; stroke-dasharray: 3 2; pointer-events: none; }
+  .focus-dot[data-gmm-hidden] { display: none; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .controls label { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .controls .btn { padding: 6px 12px; font-size: 14px; }
+  .controls select { color: var(--ink); background: var(--sheet); border: 1px solid var(--rule); border-radius: 7px; padding: 5px; font: inherit; }
+  input { width: 92px; accent-color: var(--a); }
+  output, .state { font: 600 13px var(--mono); }
+  .state { margin-top: 10px; }
+  .side-stack { display: grid; gap: 10px; min-width: 0; }
+  .panel { background: var(--paper); border: 1.5px solid var(--rule); border-radius: 12px; padding: 10px 12px; display: grid; gap: 6px; min-width: 0; }
+  .panel b { font-size: 14.5px; }
+  .ll-svg { display: block; width: 100%; height: auto; }
+  .probs { display: grid; gap: 8px; margin-top: 2px; }
+  .probs :global(.prob-tag) { display: inline-block; justify-self: start; font: 700 11.5px var(--mono); padding: 2px 8px; border-radius: 99px; background: color-mix(in srgb, var(--hl) 26%, var(--sheet)); border: 1px solid var(--hl); color: var(--ink); }
+  :global(html[dir="rtl"]) .probs :global(.prob-tag) { font-family: var(--body); }
+  .probs :global(.prob-bars) { display: grid; gap: 6px; }
+  .probs :global(.prob-row) { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; font-size: 13px; }
+  .probs :global(.prob-nm) { display: flex; align-items: center; gap: 6px; font-weight: 700; white-space: nowrap; }
+  .probs :global(.prob-nm i) { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  .probs :global(.prob-track) { display: block; height: 8px; border-radius: 99px; background: var(--rule); overflow: hidden; }
+  .probs :global(.prob-track i) { display: block; height: 100%; border-radius: 99px; transition: width .2s ease; }
+  .probs :global(.prob-pct) { font: 700 12.5px var(--mono); min-width: 36px; text-align: end; }
+  @media (max-width: 650px) { .plots { grid-template-columns: 1fr; } }
+</style>
+
+<script>
+  import { mountGmm } from '../clustering/gmm';
+  document.querySelectorAll<HTMLElement>('[data-gmm]').forEach(mountGmm);
+</script>

@@ -93,6 +93,14 @@ export const ANALOGIES: Record<string, { en: string; ar: string }> = {
     en: 'Like spotting crowded party groups from above — tight circles become clusters, while lone guests standing far away are marked as outliers.',
     ar: 'زي مراقبة حفلة من فوق: التجمّعات القريبة بتصير مجموعات، واللي واقف لحاله بعيد يعتبر نقطة شاذة.',
   },
+  '4/grid': {
+    en: 'Like laying a transparent chessboard over a city map, counting houses inside each square, and colouring touching busy squares as one neighbourhood.',
+    ar: 'زي وضع شبكة مربّعات شفافة فوق خريطة مدينة، تعدّ البيوت جوا كل مربّع وتلوّن المربّعات المزدحمة المتجاورة كحي واحد.',
+  },
+  '4/gmm': {
+    en: 'Like shining soft overlapping spotlights on a stage — dancers standing between two beams belong 60% to the left light and 40% to the right.',
+    ar: 'زي كشّافات ضوء ناعمة ومتداخلة على مسرح — اللي واقف بالنص بينهم بكون 60% بالضوء اليسار و40% بالضوء اليمين.',
+  },
   '5/apriori': {
     en: 'Like a supermarket noticing people who grab pasta almost always grab tomato sauce too, then pruning rare combos early.',
     ar: 'زي سوبرماركت بيلاحظ إن اللي بيشتري معكرونة غالباً بيشتري صلصة، وبيشطب التوليفات النادرة بدري.',
