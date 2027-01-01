@@ -1,0 +1,820 @@
+---
+// Essential Part Introduction page (Parts 1–10): Why visual cards, animated Hook stage,
+// Dual-board interactive slider, Interactive Taxonomy Tree, Quick Visual Check, Detailed Guide, and Video player.
+import Base from '../layouts/Base.astro';
+import CourseNav from './CourseNav.astro';
+import PartProgress from './PartProgress.astro';
+import { common, fill, href, learn, nav, type Lang } from '../i18n/ui';
+import { findLesson, lessonName, partName, type PartId } from '../course';
+import { PART_INTROS, bi, type IntroPartId } from '../intro/data';
+import { hookStageSvg, matchCardSvg, previewVizSvg, splitBoardSvg, treeNodeIconSvg, whyCardSvg } from '../intro/svg';
+
+interface Props {
+  lang: Lang;
+  part: IntroPartId;
+}
+
+const { lang, part } = Astro.props;
+const c = common[lang];
+const lText = learn[lang];
+const nt = nav[lang];
+const data = PART_INTROS[part];
+const pTitle = partName(lang, part);
+const firstLesson = findLesson(data.firstLessonKey)!;
+
+const trunkGroups = data.trunks.map(t => ({
+  ...t,
+  items: data.methods.filter(m => m.trunk === t.id),
+}));
+const isMultiTrunk = trunkGroups.length >= 3;
+const trunkWeights = trunkGroups.map(g => (isMultiTrunk ? 1 : Math.max(g.items.length, 1.15)));
+const totalWeight = trunkWeights.reduce((a, b) => a + b, 0);
+const trunkColsCss = isMultiTrunk
+  ? `repeat(${trunkGroups.length}, minmax(0, 1fr))`
+  : trunkWeights.map(w => `minmax(0, ${w}fr)`).join(' ');
+let accW = 0;
+const forkPaths = trunkGroups.map((g, idx) => {
+  const w = trunkWeights[idx];
+  const cx = ((accW + w / 2) / totalWeight) * 600;
+  accW += w;
+  return { id: g.id, cx: cx.toFixed(1), hl: g.accent === 'highlight', active: idx === 0 };
+});
+const highlightTrunkIds = new Set(data.trunks.filter(t => t.accent === 'highlight').map(t => t.id));
+
+const methodNameById = Object.fromEntries(data.methods.map(m => [m.id, bi(m.methodName, lang)]));
+const clientMethods = data.methods.map(m => {
+  const l = findLesson(m.lessonKey)!;
+  return {
+    id: m.id,
+    name: bi(m.methodName, lang),
+    algoName: lessonName(lang, l),
+    algoHref: href(lang, l.path),
+    tagline: bi(m.tagline, lang),
+    shape: bi(m.shapeTag, lang),
+    assign: bi(m.assignTag, lang),
+    speed: bi(m.speedTag, lang),
+    chooseWhen: bi(m.chooseWhen, lang),
+    others: m.otherAlgos,
+    trunk: m.trunk,
+  };
+});
+
+const initialVideo = lang === 'ar' && data.videos.ar ? data.videos.ar : data.videos.en;
+const initialVLang = lang === 'ar' && data.videos.ar ? 'ar' : 'en';
+
+const ui = lang === 'ar'
+  ? {
+      play: 'شغّل الحركة',
+      cta_tpl: 'افتح درس {algo}',
+      when_lbl: 'متى تختارها؟',
+      others_lbl: 'خوارزميات أخرى بنفس العائلة:',
+      click_hint: 'اضغط على الطريقة للشرح أو الخوارزمية للانتقال مباشرة',
+      col_method: 'الطريقة / الدرس',
+      col_algo: 'الدرس التفاعلي',
+      col_assign: 'الفكرة',
+      tbl_default: 'ملخص مقارنة محتويات القسم',
+    }
+  : {
+      play: 'Play animation',
+      cta_tpl: 'Open {algo} lesson',
+      when_lbl: 'Choose this when:',
+      others_lbl: 'Also in this family:',
+      click_hint: 'Click a method to preview its animation, or click an algorithm to jump straight in',
+      col_method: 'Method / topic',
+      col_algo: 'Lesson',
+      col_assign: 'Core type',
+      tbl_default: 'All topics in this part at a glance',
+    };
+---
+<Base lang={lang} title={bi(data.kicker, lang)} description={bi(data.lede, lang)}>
+  <nav class="crumbs" slot="crumbs">
+    <a href={href(lang)}>{c.nav_course}</a> / <span>{pTitle}</span> / <span>{nt.part_intro}</span>
+  </nav>
+  <PartProgress slot="bar" lang={lang} part={part as PartId} />
+  <CourseNav slot="rail" lang={lang} current={`intro/${part}`} />
+
+  <div class="pi-wrap" data-part-intro={part} data-mode="simple">
+    <header class="pi-hero">
+      <div class="pi-hero-top">
+        <div class="pi-badges">
+          <span class="badge-start mono">
+            <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 3 13 8 5 13 5 3"/></svg>
+            <span>{nt.start_badge}</span>
+          </span>
+          <span class="kicker mono">{bi(data.kicker, lang)}</span>
+        </div>
+        <div class="seg intro-mode" role="radiogroup" aria-label={lText.mode}>
+          <button type="button" role="radio" class="on" data-intro-mode="simple" aria-checked="true">{lText.simple}</button>
+          <button type="button" role="radio" data-intro-mode="detailed" aria-checked="false" tabindex="-1">{lText.detailed}</button>
+          <button type="button" role="radio" data-intro-mode="video" aria-checked="false" tabindex="-1">{lText.video}</button>
+        </div>
+      </div>
+      <h1 class="display" set:html={bi(data.title, lang)} />
+      <p class="lede">{bi(data.lede, lang)}</p>
+    </header>
+
+    <div data-intro-panel="simple">
+      <!-- 1. WHY THIS TOPIC? -->
+      <section class="sheet pi-card" id="sec-why" data-intro-sec="why">
+        <h2 class="display pi-h">{bi(data.whyHeading, lang)}</h2>
+        <p class="muted pi-sub">{bi(data.whySub, lang)}</p>
+
+        <div class="why-grid">
+          {data.whyCards.map(card => (
+            <article class="why-card">
+              <svg viewBox="0 0 180 86" class="why-svg" aria-hidden="true" set:html={whyCardSvg(card.icon)} />
+              <span class="why-tag mono">{bi(card.tag, lang)}</span>
+              <h3>{bi(card.title, lang)}</h3>
+              <p class="muted">{bi(card.desc, lang)}</p>
+            </article>
+          ))}
+        </div>
+
+        <p class="why-rule">{bi(data.whyRule, lang)}</p>
+      </section>
+
+      <!-- 2. ANIMATED TRANSITION HOOK -->
+      <section class="sheet pi-card" id="sec-shift" data-intro-sec="shift" data-hook-stage>
+        <div class="pi-head-row">
+          <div>
+            <h2 class="display pi-h">{bi(data.hookHeading, lang)}</h2>
+            <p class="muted pi-sub">{bi(data.hookSub, lang)}</p>
+          </div>
+          <button type="button" class="btn hl small" data-hook-play>
+            <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><polygon points="4 2.5 13.5 8 4 13.5"/></svg>
+            <span>{ui.play}</span>
+          </button>
+        </div>
+
+        <div class="hook-grid">
+          <div class="hook-controls">
+            {data.hookStages.map((st, idx) => (
+              <button
+                type="button"
+                class:list={['hook-step', { on: idx === 0 }]}
+                data-hook-btn={st.id}
+                data-caption={bi(st.caption, lang)}
+                aria-pressed={idx === 0 ? 'true' : 'false'}
+              >
+                <span class="hs-num mono">{idx + 1}</span>
+                <span class="hs-body">
+                  <small class="mono">{bi(st.badge, lang)}</small>
+                  <b>{bi(st.title, lang)}</b>
+                </span>
+              </button>
+            ))}
+            <p class="hook-cap" data-hook-caption aria-live="polite">{bi(data.hookStages[0].caption, lang)}</p>
+          </div>
+
+          <figure class="hook-canvas">
+            <svg viewBox="0 0 360 220" class="hook-svg" data-hook-svg data-stage="labeled" role="img" aria-label={bi(data.hookHeading, lang)} set:html={hookStageSvg(part)} />
+          </figure>
+        </div>
+      </section>
+
+      <!-- 3. INTERACTIVE DUAL-BOARD SLIDER -->
+      <section class="sheet pi-card" id="sec-split" data-intro-sec="split" data-split-demo data-split-mode={data.split.mode}>
+        <h2 class="display pi-h">{bi(data.split.heading, lang)}</h2>
+        <p class="muted pi-sub">{bi(data.split.sub, lang)}</p>
+
+        <div class="split-slider-row">
+          <label class="split-lbl">
+            <span>{bi(data.split.sliderLabel, lang)}</span>
+            <input type="range" min={data.split.sliderMin} max={data.split.sliderMax} value={data.split.sliderDefault} dir="ltr" data-split-slider />
+          </label>
+        </div>
+
+        <div class="split-grid">
+          <article class="split-box hard">
+            <div class="sb-head">
+              <span class="sb-count mono">{data.split.leftCount}</span>
+              <div>
+                <h3>{bi(data.split.leftTitle, lang)}</h3>
+                <p class="muted">{bi(data.split.leftSub, lang)}</p>
+              </div>
+            </div>
+            <svg viewBox="0 0 260 130" class="split-svg" role="img" aria-label={bi(data.split.leftTitle, lang)} set:html={splitBoardSvg(data.split.mode, 'left')} />
+            <div class="meters">
+              <div class="m-row"><span>{bi(data.split.leftMeterA ?? data.split.meterA, lang)}</span><span class="m-bar"><i class="ba" data-left-bar-a style="width:50%"></i></span><b class="mono" data-left-a>50%</b></div>
+              <div class="m-row"><span>{bi(data.split.leftMeterB ?? data.split.meterB, lang)}</span><span class="m-bar"><i class="bb" data-left-bar-b style="width:50%"></i></span><b class="mono" data-left-b>50%</b></div>
+            </div>
+          </article>
+
+          <article class="split-box soft">
+            <div class="sb-head">
+              <span class="sb-count hl mono">{data.split.rightCount}</span>
+              <div>
+                <h3>{bi(data.split.rightTitle, lang)}</h3>
+                <p class="muted">{bi(data.split.rightSub, lang)}</p>
+              </div>
+            </div>
+            <svg viewBox="0 0 260 130" class="split-svg" role="img" aria-label={bi(data.split.rightTitle, lang)} set:html={splitBoardSvg(data.split.mode, 'right')} />
+            <div class="meters">
+              <div class="m-row"><span>{bi(data.split.rightMeterA ?? data.split.meterA, lang)}</span><span class="m-bar"><i class="ba" data-right-bar-a style="width:50%"></i></span><b class="mono" data-right-a>50%</b></div>
+              <div class="m-row"><span>{bi(data.split.rightMeterB ?? data.split.meterB, lang)}</span><span class="m-bar"><i class="bb" data-right-bar-b style="width:50%"></i></span><b class="mono" data-right-b>50%</b></div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- 4. INTERACTIVE TAXONOMY TREE + ANIMATED PREVIEW STAGE -->
+      <section
+        class="sheet pi-card"
+        id="sec-tree"
+        data-intro-sec="tree"
+        data-tree-explorer
+        data-active-trunk={trunkGroups[0]?.id ?? 'primary'}
+        data-methods={JSON.stringify(clientMethods)}
+        data-cta-tpl={ui.cta_tpl}
+      >
+        <h2 class="display pi-h">{bi(data.treeHeading, lang)}</h2>
+        <p class="muted pi-sub">{bi(data.treeSub, lang)}</p>
+
+        <div class="tax-tree">
+          <div class="tree-root-wrap">
+            <div class="tree-root display">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="19" r="2.5"/>
+                <path d="M12 7.5V12m0 0-6 4.5m6-4.5 6 4.5"/>
+              </svg>
+              <span>{bi(data.treeRoot, lang)}</span>
+            </div>
+          </div>
+
+          <svg class="tree-fork" viewBox="0 0 600 38" preserveAspectRatio="none" aria-hidden="true">
+            {forkPaths.map(fp => (
+              <path
+                class:list={['fork-path', { hl: fp.hl, on: fp.active }]}
+                data-fork-trunk={fp.id}
+                d={`M300 0 V18 H${fp.cx} V38`}
+              />
+            ))}
+          </svg>
+
+          <div
+            class:list={['trunks-grid', { multi: isMultiTrunk }]}
+            style={`--trunk-cols:${trunkColsCss}`}
+          >
+            {trunkGroups.map(g => {
+              const isHl = g.accent === 'highlight';
+              const cols = isMultiTrunk ? 1 : Math.min(g.items.length, 4);
+              return (
+                <div class:list={['trunk', { secondary: isHl }]}>
+                  <div class="trunk-head">
+                    <span class:list={['t-num', 'mono', { hl: isHl }]}>{g.count}</span>
+                    <div>
+                      <h3>{bi(g.title, lang)}</h3>
+                      <small class="muted">{bi(g.sub, lang)}</small>
+                    </div>
+                  </div>
+                  <div class="branch-list" style={`--cols:${cols}`}>
+                    {g.items.map(m => {
+                      const l = findLesson(m.lessonKey)!;
+                      const isFirst = m.id === data.methods[0]?.id;
+                      return (
+                        <div class:list={['m-node', { selected: isFirst }]} data-method-node={m.id}>
+                          <button type="button" class="m-btn" data-method-btn aria-pressed={isFirst ? 'true' : 'false'}>
+                            <span class="m-ico" aria-hidden="true" set:html={treeNodeIconSvg(m.id)} />
+                            <span class="m-name">{m.nodeRole ? bi(m.nodeRole, lang) : bi(m.methodName, lang)}</span>
+                          </button>
+                          <span class="stem" aria-hidden="true"></span>
+                          <a class="algo-leaf" href={href(lang, l.path)} data-lesson={l.key}>
+                            <span class="leaf-dot" aria-hidden="true"></span>
+                            <span class="leaf-nm"><bdi>{lessonName(lang, l)}</bdi></span>
+                            <span class="leaf-arr arr" aria-hidden="true">→</span>
+                          </a>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <p class="tree-hint muted">{ui.click_hint}</p>
+
+          <div class="preview-stage">
+            <figure class="pv-canvas">
+              <svg viewBox="0 0 320 210" class="pv-svg" data-preview-svg role="img" aria-label={bi(data.treeHeading, lang)}>
+                <g class="g-grid">
+                  {[64, 128, 192, 256].map(x => <line x1={x} y1="12" x2={x} y2="198" />)}
+                  {[52, 105, 158].map(y => <line x1="14" y1={y} x2="306" y2={y} />)}
+                </g>
+                {data.methods.map((m, idx) => (
+                  <g class:list={['viz-layer', { on: idx === 0 }]} data-viz={m.id} set:html={previewVizSvg(m.id)} />
+                ))}
+              </svg>
+            </figure>
+
+            <div class="pv-info">
+              <h3 class="display" data-preview-title>{clientMethods[0].name}</h3>
+              <p class="pv-tag" data-preview-tagline>{clientMethods[0].tagline}</p>
+              <div class="pv-chips">
+                <span class="pv-chip" data-preview-shape>{clientMethods[0].shape}</span>
+                <span class="pv-chip" data-preview-assign>{clientMethods[0].assign}</span>
+                <span class="pv-chip" data-preview-speed>{clientMethods[0].speed}</span>
+              </div>
+              <p class="pv-when"><strong>{ui.when_lbl}</strong> <span data-preview-when>{clientMethods[0].chooseWhen}</span></p>
+              <p class="pv-others muted" data-preview-others-wrap hidden={clientMethods[0].others.length === 0}>
+                <small>{ui.others_lbl} <bdi data-preview-others>{clientMethods[0].others.join(' · ')}</bdi></small>
+              </p>
+              <div class="pv-actions">
+                <a class="btn hl" href={clientMethods[0].algoHref} data-preview-cta>
+                  <span data-preview-cta-label>{fill(ui.cta_tpl, { algo: clientMethods[0].algoName })}</span>
+                  <span class="arr">→</span>
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. QUICK VISUAL HOOK CHECK -->
+      <section class="sheet pi-card" id="sec-match" data-intro-sec="match">
+        <h2 class="display pi-h">{bi(data.matchHeading, lang)}</h2>
+        <p class="muted pi-sub">{bi(data.matchSub, lang)}</p>
+
+        <div class="mc-grid" data-match-grid>
+          {data.matchCards.map(card => (
+            <article class="mc-card" data-match-card data-correct={card.correct} data-why={bi(card.why, lang)}>
+              <svg viewBox="0 0 180 78" class="mc-svg" aria-hidden="true" set:html={matchCardSvg(card.visual)} />
+              <p class="mc-q">{bi(card.prompt, lang)}</p>
+              <div class="mc-opts">
+                {card.options.map((optId, i) => (
+                  <button type="button" class="mc-opt" data-match-opt={i}>{methodNameById[optId] ?? optId}</button>
+                ))}
+              </div>
+              <p class="mc-fb" data-match-fb hidden aria-live="polite"></p>
+            </article>
+          ))}
+        </div>
+      </section>
+    </div>
+
+    <!-- DETAILED MODE PANEL -->
+    <div data-intro-panel="detailed" hidden>
+      <section class="sheet pi-card" id="sec-detailed">
+        <h2 class="display pi-h">{bi(data.detailedHeading, lang)}</h2>
+        <p class="muted pi-sub">{bi(data.detailedSub, lang)}</p>
+
+        <div class="det-grid">
+          {data.detailedCards.map(dc => (
+            <article class="det-card">
+              <span class="det-badge mono">{bi(dc.badge, lang)}</span>
+              <h3>{bi(dc.title, lang)}</h3>
+              <p>{bi(dc.body, lang)}</p>
+              {dc.formula && (
+                <details class="math-toggle">
+                  <summary>{c.show_maths}</summary>
+                  <p class="mono formula" dir="ltr">{dc.formula}</p>
+                </details>
+              )}
+            </article>
+          ))}
+        </div>
+
+        <h3 class="display det-tbl-h">{data.tableHeading ? bi(data.tableHeading, lang) : ui.tbl_default}</h3>
+        <div class="det-scroll">
+          <table class="det-table">
+            <thead>
+              <tr>
+                <th>{ui.col_method}</th>
+                <th>{ui.col_algo}</th>
+                <th>{ui.col_assign}</th>
+                <th>{bi(data.tableCols.col3, lang)}</th>
+                <th>{bi(data.tableCols.col4, lang)}</th>
+                <th>{bi(data.tableCols.col5, lang)}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.methods.map(m => {
+                const l = findLesson(m.lessonKey)!;
+                return (
+                  <tr class:list={[{ 'row-soft': highlightTrunkIds.has(m.trunk) }]}>
+                    <td><b>{m.nodeRole ? bi(m.nodeRole, lang) : bi(m.methodName, lang)}</b></td>
+                    <td><a class="algo-link" href={href(lang, l.path)}><bdi>{lessonName(lang, l)}</bdi></a></td>
+                    <td>{bi(m.assignTag, lang)}</td>
+                    <td class="mono">{bi(m.col3, lang)}</td>
+                    <td>{bi(m.col4, lang)}</td>
+                    <td>{bi(m.col5, lang)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- VIDEO MODE PANEL -->
+    <div data-intro-panel="video" hidden>
+      <section
+        class="sheet pi-card"
+        id="sec-video"
+        data-intro-video
+        data-videos={JSON.stringify(data.videos)}
+        data-lang={lang}
+        data-play-label={lText.video_play}
+      >
+        <h2 class="display pi-h">{bi(data.videoHeading, lang)}</h2>
+        <p class="muted pi-sub">{bi(data.videoSub, lang)}</p>
+
+        {lang === 'ar' && data.videos.ar && (
+          <div class="vid-switch" role="group" aria-label={lText.video}>
+            <button type="button" class="chip" data-vlang="ar" aria-pressed={initialVLang === 'ar' ? 'true' : 'false'}>{lText.video_ar}</button>
+            <button type="button" class="chip" data-vlang="en" aria-pressed={initialVLang === 'en' ? 'true' : 'false'}>{lText.video_en}</button>
+          </div>
+        )}
+
+        <div class="vid-stage" data-video-stage>
+          <button type="button" class="vid-facade" data-video-play aria-label={`${lText.video_play}: ${initialVideo.title}`}>
+            <img data-video-thumb src={`https://i.ytimg.com/vi/${initialVideo.id}/hqdefault.jpg`} alt={initialVideo.title} loading="lazy" />
+            <span class="vid-shade" aria-hidden="true"></span>
+            <span class="vid-play-ico" aria-hidden="true">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.14v14l11-7-11-7z"/></svg>
+            </span>
+            <span class="vid-badge-ch mono">{initialVideo.channel}</span>
+            <span class="vid-badge-dur mono">{initialVideo.duration}</span>
+          </button>
+        </div>
+
+        <div class="vid-meta">
+          <div class="vid-head-row">
+            <h3 class="display vid-title" data-video-title>{initialVideo.title}</h3>
+            <a class="chip vid-ext" data-video-ext href={`https://www.youtube.com/watch?v=${initialVideo.id}`} target="_blank" rel="noopener noreferrer">
+              <span>{lText.video_open_yt}</span>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+            </a>
+          </div>
+          <div class="vid-note">
+            <span class="label">{lText.video_watch_for}</span>
+            <p data-video-note>{lang === 'ar' ? initialVideo.noteAr : initialVideo.noteEn}</p>
+          </div>
+          <p class="vid-dub" data-video-dub hidden={!(lang === 'ar' && initialVLang === 'en')}>{lText.video_dub_hint}</p>
+        </div>
+      </section>
+    </div>
+
+    <!-- NEXT: Jump into Lesson 1 -->
+    <a class="sheet pi-next" href={href(lang, firstLesson.path)} data-intro-next>
+      <span class="k mono">{fill(nt.next_part, { n: part, p: pTitle })}</span>
+      <span class="nm display">{bi(data.startFirstLabel, lang)}</span>
+      <span class="go btn hl" aria-hidden="true"><span class="arr">→</span></span>
+    </a>
+  </div>
+</Base>
+
+<script>
+  import { initPartIntros } from '../intro/client';
+  initPartIntros();
+</script>
+
+<style>
+  .pi-hero { margin-bottom: 18px; }
+  .pi-hero-top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
+  .pi-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .intro-mode { flex: none; overflow: visible; }
+  .intro-mode button { border-radius: 8px; min-height: 34px; font-family: var(--body); transition: background-color .15s, color .15s; }
+  .intro-mode button.on, .intro-mode button[aria-checked="true"] { background: var(--ink); color: var(--sheet); }
+  [data-intro-panel][hidden] { display: none; }
+  .badge-start {
+    display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 800;
+    text-transform: uppercase; letter-spacing: .05em; background: var(--hl); color: #15202b;
+    padding: 4px 11px; border-radius: 99px; border: 1.5px solid #d9b928;
+  }
+  .kicker {
+    display: inline-block; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em;
+    color: var(--a); background: color-mix(in srgb, var(--a) 12%, var(--sheet)); padding: 4px 10px; border-radius: 99px;
+  }
+  :global(html[dir="rtl"]) .badge-start, :global(html[dir="rtl"]) .kicker { letter-spacing: 0; font-family: var(--body); }
+  .pi-hero h1 { font-size: clamp(28px, 4vw, 40px); line-height: 1.15; margin-bottom: 8px; }
+  .lede { font-size: 17px; color: var(--muted); max-width: 68ch; line-height: 1.5; margin-bottom: 4px; }
+
+  .pi-card { padding: 26px 28px; margin-bottom: 18px; scroll-margin-top: 20px; }
+  .pi-head-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; }
+  .pi-h { font-size: 24px; line-height: 1.2; margin-bottom: 4px; }
+  .pi-sub { font-size: 15px; margin: 0 0 14px; }
+  .pi-head-row .pi-sub { margin-bottom: 0; }
+
+  /* 1. Why Cards */
+  .why-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+  .why-card {
+    background: var(--paper); border: 1.5px solid var(--rule); border-radius: 14px; padding: 13px;
+    display: grid; gap: 7px; align-content: start; transition: transform .15s, border-color .15s;
+  }
+  .why-card:hover { transform: translateY(-2px); border-color: var(--ink); }
+  .why-svg { display: block; width: 100%; height: auto; background: var(--sheet); border: 1.5px solid var(--rule); border-radius: 10px; }
+  .why-tag {
+    justify-self: start; font-size: 11px; font-weight: 700; text-transform: uppercase;
+    color: var(--a); background: color-mix(in srgb, var(--a) 12%, var(--sheet)); padding: 2px 8px; border-radius: 99px;
+  }
+  :global(html[dir="rtl"]) .why-tag { font-family: var(--body); }
+  .why-card h3 { font-size: 16px; margin: 0; line-height: 1.25; }
+  .why-card p { font-size: 13.5px; line-height: 1.45; margin: 0; }
+  .why-rule {
+    margin: 14px 0 0; padding: 11px 15px; border-radius: 12px; font-size: 14.5px; font-weight: 600; line-height: 1.5;
+    background: color-mix(in srgb, var(--hl) 12%, var(--sheet)); border-inline-start: 4px solid var(--hl);
+  }
+
+  /* 2. Hook Stage */
+  .hook-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 18px; align-items: center; }
+  .hook-controls { display: grid; gap: 9px; }
+  .hook-step {
+    display: grid; grid-template-columns: 32px minmax(0, 1fr); align-items: center; gap: 12px;
+    text-align: start; padding: 11px 14px; border-radius: 13px; border: 1.5px solid var(--rule);
+    background: var(--paper); color: var(--ink); cursor: pointer; font: inherit;
+    transition: transform .12s, border-color .15s, background-color .15s;
+  }
+  .hook-step:hover { transform: translateY(-1px); border-color: var(--muted); }
+  .hook-step.on { border-color: var(--ink); background: var(--sheet); box-shadow: 0 3px 0 var(--lift); }
+  .hs-num {
+    width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center;
+    background: var(--sheet); border: 1.5px solid var(--rule); font-weight: 700; font-size: 13px;
+  }
+  .hook-step.on .hs-num { background: var(--hl); border-color: #d9b928; color: #15202b; }
+  .hs-body small { display: block; font-size: 11px; color: var(--muted); text-transform: uppercase; }
+  .hs-body b { display: block; font-size: 15.5px; }
+  .hook-cap {
+    margin: 4px 0 0; padding: 10px 13px; border-radius: 11px; font-size: 14.5px; line-height: 1.45;
+    background: color-mix(in srgb, var(--a) 10%, var(--sheet)); border-inline-start: 4px solid var(--a);
+  }
+  .hook-canvas { margin: 0; background: var(--paper); border: 1.5px solid var(--rule); border-radius: 15px; padding: 10px; }
+  .hook-svg { display: block; width: 100%; height: auto; }
+  .hook-svg :global(.g-grid line) { stroke: var(--muted); opacity: .16; stroke-width: 1; }
+  .hook-svg :global(.svg-lbl), .pv-svg :global(.svg-lbl) { font: 700 11.5px var(--mono); fill: var(--ink); }
+  .hook-svg :global(.svg-lbl.a), .pv-svg :global(.svg-lbl.a) { fill: var(--a); }
+  .hook-svg :global(.svg-lbl.b), .pv-svg :global(.svg-lbl.b) { fill: var(--b); }
+  .hook-svg :global(.svg-lbl.ok), .pv-svg :global(.svg-lbl.ok) { fill: var(--ok); }
+  .hook-svg :global(.svg-q) { font: 800 22px var(--display); fill: var(--hl); }
+
+  .hook-svg :global(.layer-sup), .hook-svg :global(.layer-unsup), .hook-svg :global(.layer-q) { transition: opacity .4s ease; }
+  .hook-svg :global(.h-dot) { stroke: var(--sheet); stroke-width: 1.8; transition: fill .45s ease, transform .45s ease; }
+  .hook-svg[data-stage="labeled"] :global(.layer-sup) { opacity: 1; }
+  .hook-svg[data-stage="labeled"] :global(.layer-unsup), .hook-svg[data-stage="labeled"] :global(.layer-q) { opacity: 0; }
+  .hook-svg[data-stage="labeled"] :global(.pts-a .h-dot), .hook-svg[data-stage="labeled"] :global(.pts-c .h-dot) { fill: var(--a); }
+  .hook-svg[data-stage="labeled"] :global(.pts-b .h-dot) { fill: var(--b); }
+  .hook-svg[data-stage="stripped"] :global(.layer-sup), .hook-svg[data-stage="stripped"] :global(.layer-unsup) { opacity: 0; }
+  .hook-svg[data-stage="stripped"] :global(.layer-q) { opacity: 1; animation: floatQ 1.8s ease-in-out infinite; }
+  .hook-svg[data-stage="stripped"] :global(.h-dot) { fill: var(--muted); }
+  .hook-svg[data-stage="grouped"] :global(.layer-sup), .hook-svg[data-stage="grouped"] :global(.layer-q) { opacity: 0; }
+  .hook-svg[data-stage="grouped"] :global(.layer-unsup) { opacity: 1; }
+  .hook-svg[data-stage="grouped"] :global(.pts-a .h-dot) { fill: var(--a); }
+  .hook-svg[data-stage="grouped"] :global(.pts-c .h-dot) { fill: var(--ok); }
+  .hook-svg[data-stage="grouped"] :global(.pts-b .h-dot) { fill: var(--b); }
+  @keyframes floatQ { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+
+  /* 3. Dual-Board Slider */
+  .split-slider-row { margin-bottom: 14px; }
+  .split-lbl {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+    background: var(--paper); border: 1.5px solid var(--rule); border-radius: 12px; padding: 10px 14px; font-weight: 700; font-size: 14.5px;
+  }
+  .split-lbl input { flex: 1 1 200px; accent-color: var(--hl); cursor: ew-resize; }
+  .split-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .split-box { background: var(--paper); border: 1.5px solid var(--rule); border-radius: 15px; padding: 15px; display: grid; gap: 10px; }
+  .split-box.soft { border-color: color-mix(in srgb, var(--hl) 65%, var(--rule)); background: color-mix(in srgb, var(--hl) 6%, var(--paper)); }
+  .sb-head { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 10px; align-items: start; }
+  .sb-count {
+    width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center;
+    font-size: 16px; font-weight: 800; background: var(--sheet); border: 1.5px solid var(--ink);
+  }
+  .sb-count.hl { background: var(--hl); border-color: #d9b928; color: #15202b; }
+  .sb-head h3 { font-size: 16.5px; margin: 0 0 2px; }
+  .sb-head p { font-size: 13.5px; margin: 0; line-height: 1.4; }
+  .split-svg { display: block; width: 100%; height: auto; background: var(--sheet); border: 1.5px solid var(--rule); border-radius: 11px; }
+  .split-svg :global(.move-dot) { transition: fill .18s ease; }
+  .meters { display: grid; gap: 6px; }
+  .m-row { display: grid; grid-template-columns: minmax(82px, auto) 1fr 44px; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; }
+  .m-bar { display: block; height: 8px; border-radius: 99px; background: var(--rule); overflow: hidden; }
+  .m-bar i { display: block; height: 100%; border-radius: 99px; transition: width .15s ease; }
+  .m-bar .ba { background: var(--a); } .m-bar .bb { background: var(--b); }
+  .m-row b { text-align: end; font-size: 12.5px; }
+
+  /* 4. Interactive Taxonomy Tree */
+  .tax-tree { display: grid; gap: 12px; }
+  .tree-root-wrap { display: flex; justify-content: center; }
+  .tree-root {
+    display: inline-flex; align-items: center; gap: 9px; padding: 10px 20px; border-radius: 14px;
+    background: var(--ink); color: var(--sheet); font-size: 19px; box-shadow: 0 4px 0 var(--lift);
+  }
+  .tree-fork { display: block; width: 100%; height: 34px; margin: -6px 0; }
+  :global(html[dir="rtl"]) .tree-fork { transform: scaleX(-1); }
+  .tree-fork .fork-path { fill: none; stroke: var(--rule); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; transition: stroke .2s ease; }
+  .tree-fork .fork-path.on { stroke: var(--a); }
+  .tree-fork .fork-path.hl.on { stroke: var(--hl); }
+
+  .trunks-grid { display: grid; grid-template-columns: var(--trunk-cols); gap: 12px; align-items: stretch; }
+  .trunks-grid.multi .trunk { padding: 11px 10px; gap: 10px; }
+  .trunks-grid.multi .m-btn { padding: 9px 7px; font-size: 12.5px; }
+  .trunks-grid.multi .algo-leaf { padding: 7px 8px; font-size: 12.5px; }
+  .trunks-grid.multi .stem { height: 10px; }
+  .trunk { background: var(--paper); border: 1.5px solid var(--rule); border-radius: 16px; padding: 14px; display: grid; gap: 12px; align-content: start; }
+  .trunk.secondary { border-color: color-mix(in srgb, var(--hl) 70%, var(--rule)); background: color-mix(in srgb, var(--hl) 7%, var(--paper)); }
+  .trunk-head { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 10px; align-items: center; }
+  .t-num {
+    width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center;
+    font-weight: 800; font-size: 14px; background: var(--sheet); border: 1.5px solid var(--ink);
+  }
+  .t-num.hl { background: var(--hl); border-color: #d9b928; color: #15202b; }
+  .trunk-head h3 { font-size: 15.5px; margin: 0; line-height: 1.2; }
+  .trunk-head small { font-size: 12.5px; line-height: 1.3; display: block; }
+
+  .branch-list { display: grid; grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); gap: 10px; }
+  .m-node { display: grid; justify-items: stretch; }
+  .m-btn {
+    display: grid; justify-items: center; gap: 6px; padding: 11px 8px; border-radius: 12px;
+    border: 1.5px solid var(--rule); background: var(--sheet); color: var(--ink); cursor: pointer;
+    font: 700 13.5px/1.25 var(--body); text-align: center; box-shadow: 0 3px 0 var(--lift);
+    transition: transform .12s, border-color .15s, background-color .15s;
+  }
+  .m-btn:hover { transform: translateY(-2px); border-color: var(--ink); }
+  .m-node.selected .m-btn { border-color: var(--a); background: color-mix(in srgb, var(--a) 13%, var(--sheet)); box-shadow: 0 3px 0 var(--a); }
+  .trunk.secondary .m-node.selected .m-btn { border-color: var(--hl); background: color-mix(in srgb, var(--hl) 20%, var(--sheet)); box-shadow: 0 3px 0 #d9b928; }
+  .m-ico :global(svg) { display: block; }
+  .stem { display: block; width: 2px; height: 14px; background: var(--rule); margin: 0 auto; }
+  .m-node.selected .stem { background: var(--a); }
+  .trunk.secondary .m-node.selected .stem { background: var(--hl); }
+
+  .algo-leaf {
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px;
+    padding: 8px 10px; border-radius: 10px; border: 1.5px solid var(--rule); background: var(--sheet);
+    color: var(--ink); text-decoration: none; font-weight: 750; font-size: 13px; line-height: 1.25;
+    transition: transform .12s, border-color .12s, background-color .12s;
+  }
+  .algo-leaf:hover { transform: translateY(-2px); border-color: var(--ink); background: color-mix(in srgb, var(--hl) 18%, var(--sheet)); }
+  .leaf-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--a); }
+  .trunk.secondary .leaf-dot { background: var(--hl); }
+  .leaf-arr { font-size: 14px; color: var(--muted); }
+  .algo-leaf:hover .leaf-arr { color: var(--ink); }
+  .tree-hint { text-align: center; font-size: 13px; margin: 2px 0 0; }
+
+  /* Preview Stage */
+  .preview-stage {
+    display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 18px; align-items: center;
+    background: var(--paper); border: 1.5px solid var(--ink); border-radius: 16px; padding: 16px 18px;
+    box-shadow: 0 4px 0 var(--lift); margin-top: 4px;
+  }
+  .pv-canvas { margin: 0; background: var(--sheet); border: 1.5px solid var(--rule); border-radius: 13px; padding: 8px; }
+  .pv-svg { display: block; width: 100%; height: auto; }
+  .viz-layer:not(.on) { display: none; }
+  .viz-layer.on { animation: vizIn .28s ease; }
+  @keyframes vizIn { from { opacity: 0; transform: scale(.98); } to { opacity: 1; transform: scale(1); } }
+
+  .pv-svg :global(.anim-glide-a) { animation: glideA 3.2s ease-in-out infinite; }
+  .pv-svg :global(.anim-glide-b) { animation: glideB 3.2s ease-in-out infinite; }
+  .pv-svg :global(.anim-glide-c) { animation: glideC 3.2s ease-in-out infinite; }
+  @keyframes glideA { 0%, 100% { transform: translate(-10px, 8px); } 50% { transform: translate(0, 0); } }
+  @keyframes glideB { 0%, 100% { transform: translate(10px, -6px); } 50% { transform: translate(0, 0); } }
+  @keyframes glideC { 0%, 100% { transform: translate(0, 10px); } 50% { transform: translate(0, 0); } }
+  :global(.anim-pulse) { animation: pulseRing 2.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+  @keyframes pulseRing { 0%, 100% { opacity: .25; transform: scale(.88); } 50% { opacity: 1; transform: scale(1.12); } }
+  .pv-svg :global(.anim-cut) { animation: cutSweep 3.4s ease-in-out infinite; }
+  @keyframes cutSweep { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(44px); } }
+  .pv-svg :global(.anim-eps) { animation: epsPulse 2.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+  .pv-svg :global(.anim-eps-delay) { animation: epsPulse 2.6s ease-in-out 1.3s infinite; transform-box: fill-box; transform-origin: center; }
+  @keyframes epsPulse { 0%, 100% { transform: scale(.82); opacity: .45; } 50% { transform: scale(1.12); opacity: 1; } }
+  .pv-svg :global(.anim-cell-1) { animation: cellPop 2.8s ease-in-out infinite; }
+  .pv-svg :global(.anim-cell-2) { animation: cellPop 2.8s ease-in-out .35s infinite; }
+  .pv-svg :global(.anim-cell-3) { animation: cellPop 2.8s ease-in-out .7s infinite; }
+  @keyframes cellPop { 0%, 100% { fill-opacity: .16; } 50% { fill-opacity: .36; } }
+  .pv-svg :global(.anim-breathe) { animation: breathe 3.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+  .pv-svg :global(.anim-breathe-b) { animation: breathe 3.4s ease-in-out 1.7s infinite; transform-box: fill-box; transform-origin: center; }
+  @keyframes breathe { 0%, 100% { transform: scale(.94); } 50% { transform: scale(1.05); } }
+
+  .pv-info { display: grid; gap: 10px; }
+  .pv-info h3 { font-size: 24px; margin: 0; line-height: 1.15; }
+  .pv-tag { font-size: 15.5px; margin: 0; color: var(--ink); font-weight: 600; }
+  .pv-chips { display: flex; flex-wrap: wrap; gap: 7px; }
+  .pv-chip { font: 700 12.5px var(--mono); padding: 4px 10px; border-radius: 99px; background: var(--sheet); border: 1.5px solid var(--rule); }
+  :global(html[dir="rtl"]) .pv-chip { font-family: var(--body); }
+  .pv-when { font-size: 14.5px; line-height: 1.45; margin: 0; color: var(--muted); }
+  .pv-when strong { color: var(--ink); }
+  .pv-others { margin: 0; }
+  .pv-others[hidden] { display: none; }
+  .pv-actions { margin-top: 4px; display: flex; flex-wrap: wrap; gap: 10px; }
+
+  /* 5. Quick Visual Hook Challenge */
+  .mc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
+  .mc-card { background: var(--paper); border: 1.5px solid var(--rule); border-radius: 14px; padding: 14px; display: grid; gap: 10px; align-content: start; }
+  .mc-svg { display: block; width: 100%; height: auto; background: var(--sheet); border: 1.5px solid var(--rule); border-radius: 10px; }
+  .mc-q { font-size: 14.5px; font-weight: 700; line-height: 1.4; margin: 0; }
+  .mc-opts { display: grid; gap: 7px; }
+  .mc-opt {
+    text-align: start; padding: 8px 11px; border-radius: 10px; border: 1.5px solid var(--rule);
+    background: var(--sheet); color: var(--ink); font: 700 13.5px var(--body); cursor: pointer;
+    transition: border-color .12s, transform .12s;
+  }
+  .mc-opt:hover { border-color: var(--ink); transform: translateY(-1px); }
+  .mc-opt.right { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 15%, var(--sheet)); }
+  .mc-opt.wrong { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 12%, var(--sheet)); }
+  .mc-fb { margin: 0; padding: 8px 10px; border-radius: 9px; font-size: 13px; line-height: 1.4; }
+  .mc-fb.ok { background: color-mix(in srgb, var(--ok) 14%, var(--sheet)); border-inline-start: 3px solid var(--ok); }
+  .mc-fb.bad { background: color-mix(in srgb, var(--bad) 12%, var(--sheet)); border-inline-start: 3px solid var(--bad); }
+  .mc-fb[hidden] { display: none; }
+
+  /* 6. Detailed Reference Guide */
+  .det-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .det-card {
+    background: var(--paper); border: 1.5px solid var(--rule); border-radius: 14px; padding: 15px 16px;
+    display: grid; gap: 8px; align-content: start;
+  }
+  .det-badge {
+    justify-self: start; font-size: 11px; font-weight: 700; text-transform: uppercase;
+    padding: 2px 8px; border-radius: 99px; background: var(--sheet); border: 1px solid var(--rule); color: var(--muted);
+  }
+  :global(html[dir="rtl"]) .det-badge { font-family: var(--body); }
+  .det-card h3 { font-size: 16.5px; margin: 0; line-height: 1.3; }
+  .det-card p { font-size: 14px; line-height: 1.5; margin: 0; color: var(--muted); }
+  .math-toggle summary { cursor: pointer; font-size: 13px; font-weight: 700; color: var(--a); }
+  .math-toggle .formula {
+    margin-top: 6px; padding: 8px 10px; border-radius: 8px; background: var(--sheet);
+    border: 1px solid var(--rule); color: var(--ink); font-size: 12.5px;
+  }
+  .det-tbl-h { font-size: 19px; margin: 0 0 10px; }
+  .det-scroll { overflow-x: auto; }
+  .det-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .det-table th {
+    text-align: start; font: 600 11.5px var(--mono); color: var(--muted); text-transform: uppercase;
+    letter-spacing: .04em; padding: 8px 10px; border-bottom: 1.5px solid var(--rule); white-space: nowrap;
+  }
+  :global(html[dir="rtl"]) .det-table th { letter-spacing: 0; font-family: var(--body); }
+  .det-table td { padding: 10px; border-bottom: 1px solid var(--rule); vertical-align: middle; line-height: 1.4; }
+  .det-table tr:last-child td { border-bottom: 0; }
+  .det-table tr.row-soft { background: color-mix(in srgb, var(--hl) 9%, transparent); }
+  .algo-link { font-weight: 750; color: var(--ink); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--a) 60%, transparent); text-underline-offset: 3px; white-space: nowrap; }
+  .algo-link:hover { color: var(--a); }
+
+  /* 7. Video Section */
+  .vid-switch { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .vid-switch .chip[aria-pressed="true"] { background: var(--ink); color: var(--sheet); border-color: var(--ink); }
+  .vid-stage {
+    position: relative; aspect-ratio: 16 / 9; max-width: 720px; width: 100%;
+    border-radius: 15px; overflow: hidden; border: 1.5px solid var(--rule); background: #0d141c;
+  }
+  .vid-stage :global(.vid-facade) {
+    position: relative; width: 100%; height: 100%; padding: 0; border: 0; background: #0d141c;
+    cursor: pointer; display: block;
+  }
+  .vid-stage :global(.vid-facade img) { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .vid-stage :global(.vid-shade) { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(13,20,28,.18), rgba(13,20,28,.55)); }
+  .vid-stage :global(.vid-play-ico) {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--hl); color: #15202b; box-shadow: 0 6px 20px rgba(0,0,0,.35);
+    transition: transform .15s ease;
+  }
+  .vid-stage :global(.vid-facade:hover .vid-play-ico) { transform: translate(-50%, -50%) scale(1.07); }
+  .vid-stage :global(.vid-badge-ch), .vid-stage :global(.vid-badge-dur) {
+    position: absolute; bottom: 12px; padding: 3px 9px; border-radius: 8px;
+    background: rgba(13,20,28,.82); color: #fff; font-size: 12px; font-weight: 600;
+  }
+  .vid-stage :global(.vid-badge-ch) { inset-inline-start: 12px; }
+  .vid-stage :global(.vid-badge-dur) { inset-inline-end: 12px; }
+  .vid-stage :global(.vid-iframe) { width: 100%; height: 100%; border: 0; display: block; }
+  .vid-meta { max-width: 720px; margin-top: 14px; display: grid; gap: 10px; }
+  .vid-head-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .vid-title { font-size: 19px; margin: 0; line-height: 1.3; }
+  .vid-ext { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; font-size: 13px; }
+  .vid-note { background: var(--paper); border: 1.5px solid var(--rule); border-inline-start: 4px solid var(--a); border-radius: 11px; padding: 11px 14px; }
+  .vid-note p { margin: 4px 0 0; font-size: 14.5px; line-height: 1.5; }
+  .vid-dub { margin: 0; font-size: 13px; color: var(--muted); }
+  .vid-dub[hidden] { display: none; }
+
+  /* Next Card */
+  .pi-next {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "k go" "nm go";
+    column-gap: 16px; align-items: center; padding: 18px 22px; text-decoration: none;
+    border-color: var(--ink); transition: transform .12s, border-color .2s;
+  }
+  .pi-next.ready { border-color: var(--ok); box-shadow: 0 5px 0 color-mix(in srgb, var(--ok) 35%, var(--lift)); }
+  .pi-next:hover { transform: translateY(-2px); }
+  .pi-next .k { grid-area: k; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+  :global(html[dir="rtl"]) .pi-next .k { letter-spacing: 0; font-family: var(--body); }
+  .pi-next .nm { grid-area: nm; font-size: 24px; line-height: 1.2; }
+  .pi-next .go { grid-area: go; width: 48px; height: 48px; padding: 0; justify-content: center; font-size: 22px; pointer-events: none; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pv-svg :global(.anim-glide-a), .pv-svg :global(.anim-glide-b), .pv-svg :global(.anim-glide-c),
+    :global(.anim-pulse), .pv-svg :global(.anim-cut), .pv-svg :global(.anim-eps), .pv-svg :global(.anim-eps-delay),
+    .pv-svg :global(.anim-cell-1), .pv-svg :global(.anim-cell-2), .pv-svg :global(.anim-cell-3),
+    .pv-svg :global(.anim-breathe), .pv-svg :global(.anim-breathe-b),
+    .hook-svg[data-stage="stripped"] :global(.layer-q) { animation: none; }
+  }
+  @media (max-width: 960px) {
+    .trunks-grid { grid-template-columns: 1fr; }
+    .trunks-grid.multi { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .tree-fork { display: none; }
+    .branch-list { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+    .trunks-grid.multi .branch-list { grid-template-columns: 1fr !important; }
+    .preview-stage { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 720px) {
+    .pi-card { padding: 20px 18px; }
+    .hook-grid, .split-grid { grid-template-columns: 1fr; }
+    .branch-list { grid-template-columns: 1fr !important; }
+  }
+  @media (max-width: 600px) {
+    .trunks-grid.multi { grid-template-columns: 1fr; }
+  }
+</style>

@@ -408,12 +408,12 @@ export const sel = {
 export const cluster = {
   en: {
     part: 'Clustering', kicker: 'Part 4 · Clustering · lesson {n} of {total}',
-    n_kmeans: 'K-Means', n_hierarchical: 'Hierarchical clustering',
+    n_kmeans: 'K-Means', n_hierarchical: 'Hierarchical clustering', n_grid: 'Grid clustering (STING)', n_gmm: 'Gaussian Mixture (GMM)',
     code_p: 'Edit the code and press Run to execute it right here, or open the full notebook below for more plots.',
   },
   ar: {
     part: 'التجميع', kicker: 'الجزء 4 · التجميع · الدرس {n} من {total}',
-    n_kmeans: 'كي-مينز', n_hierarchical: 'التجميع الهرمي',
+    n_kmeans: 'كي-مينز', n_hierarchical: 'التجميع الهرمي', n_grid: 'التجميع الشبكي (STING)', n_gmm: 'الخليط الغاوسي (GMM)',
     code_p: 'عدّل الكود واضغط «شغّل الكود» لتنفيذه هنا مباشرة، أو افتح الدفتر كاملًا لمزيد من الرسوم.',
   },
 } as const;
@@ -548,6 +548,10 @@ export const nav = {
     local_generated: 'The notebook creates its own example, so you can run it offline after installing the libraries.',
     local_mnist: 'The notebook downloads the MNIST digits (about 11 MB) the first time it runs, so keep the internet on for that run.',
     local_net: 'The notebook reads its data from GitHub, so keep the internet on when you run it. To work fully offline, also download the <a href="{u}" target="_blank" rel="noopener">datasets folder</a> and change the URL in the notebook to the local file name.',
+    part_intro: 'Part intro',
+    start_badge: 'Start here',
+    part_intro_cta: 'Start Part {n}: {p} intro',
+    part_intro_sub: 'Visual map of all methods before diving into the algorithms.',
     part_review: 'Part review',
     part_review_cta: 'Review Part {n} & test yourself',
     part_review_sub: 'Compare all algorithms in this part, spot look-alike traps, and find your weak spots.',
@@ -580,6 +584,10 @@ export const nav = {
     local_generated: 'ينشئ الدفتر مثاله بنفسه، لذا يمكنك تشغيله دون إنترنت بعد تثبيت المكتبات.',
     local_mnist: 'ينزّل الدفتر أرقام <bdi>MNIST</bdi> (نحو 11 ميغابايت) في أول تشغيل، لذا أبقِ الإنترنت متصلًا في تلك المرة.',
     local_net: 'يقرأ الدفتر بياناته من GitHub، لذا أبقِ الإنترنت متصلًا عند تشغيله. لتعمل دون إنترنت تمامًا، نزّل أيضًا <a href="{u}" target="_blank" rel="noopener">مجلد البيانات</a> وغيّر الرابط في الدفتر إلى اسم الملف المحلي.',
+    part_intro: 'مقدمة القسم',
+    start_badge: 'ابدأ من هنا',
+    part_intro_cta: 'ابدأ الجزء {n}: مقدمة {p}',
+    part_intro_sub: 'خريطة بصرية تفاعلية للطرق والخوارزميات قبل البدء بالدروس.',
     part_review: 'مراجعة القسم',
     part_review_cta: 'راجع الجزء {n} واختبر فهمك',
     part_review_sub: 'قارن كل خوارزميات القسم، انتبه للأسماء المتشابهة، واكتشف نقاط ضعفك.',

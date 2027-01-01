@@ -431,6 +431,26 @@ export const VIDEOS: Record<string, LessonVideos> = {
       noteAr: 'شرح عربي قصير ومرتب للنقاط الأساسية ونصف القطر وعزل الضجيج.',
     },
   },
+  '4/grid': {
+    en: {
+      id: 'y4UcRLj5DPA',
+      title: 'Grid Based Clustering - STING Algorithm',
+      channel: 'Trouble-Free',
+      duration: '7:42',
+      noteEn: 'Focus on how slicing space into summary grid cells makes clustering speed independent of dataset size.',
+      noteAr: 'ركّز كيف تقسيم المساحة لخلايا إحصائية بخلي سرعة التجميع تعتمد على عدد الخلايا مش عدد النقاط.',
+    },
+  },
+  '4/gmm': {
+    en: {
+      id: 'wT2yLNUfyoM',
+      title: 'Gaussian Mixture Models (GMM) Explained',
+      channel: 'DataMListic',
+      duration: '12:18',
+      noteEn: 'Watch how GMM upgrades K-Means from hard circular borders to soft tilted Gaussian ellipses via EM.',
+      noteAr: 'شاهد كيف GMM بتطوّر K-Means من دوائر قاطعة لأشكال بيضاوية مائلة واحتمالات انتماء ناعمة عبر EM.',
+    },
+  },
   '5/apriori': {
     en: {
       id: '2ll_k7jYahE',

@@ -530,7 +530,7 @@ describe('UX polish: compact expandable DT, Predict privacy, and zero emojis', (
   it('ships universal Guided Play Coach across Clustering, Prep, Deep, Selection, and Part 0 (with zero emojis)', () => {
     const src = readFileSync(join(process.cwd(), 'src/playMissions.ts'), 'utf8');
     expect(src).not.toMatch(/[\u{1F300}-\u{1FAFF}]/u);
-    expect(Object.keys(DEMO_MISSIONS)).toHaveLength(26);
+    expect(Object.keys(DEMO_MISSIONS)).toHaveLength(28);
     expect(START_MISSIONS.en.length).toBeGreaterThanOrEqual(3);
     expect(START_MISSIONS.ar.length).toBeGreaterThanOrEqual(3);
 

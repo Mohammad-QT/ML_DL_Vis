@@ -266,6 +266,18 @@ if "points" in locals() and "labels" in locals():
     _ax.set_ylabel("y")
     _fig.tight_layout()`,
   },
+  '4/grid': {
+    packages: ['numpy', 'pandas', 'matplotlib'],
+    datasets: ['clustering_points.csv'],
+    prelude: '',
+    epilogue: CLUSTER_EPILOGUE,
+  },
+  '4/gmm': {
+    packages: ['numpy', 'pandas', 'scikit-learn', 'matplotlib'],
+    datasets: ['clustering_points.csv'],
+    prelude: '',
+    epilogue: CLUSTER_EPILOGUE,
+  },
 
   // Part 5: Association rules
   '5/apriori': { packages: ['numpy', 'pandas', 'mlxtend'], datasets: [], prelude: '', epilogue: '' },

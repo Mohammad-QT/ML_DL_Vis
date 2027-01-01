@@ -2,12 +2,14 @@
 // The card at the end of the Code step: what comes next, and which part it belongs to.
 import { href, fill, nav, type Lang } from '../i18n/ui';
 import { findLesson, nextLesson, lessonName, partName } from '../course';
+import { hasPartIntro } from '../intro/data';
 interface Props { lang: Lang; current: string }
 const { lang, current } = Astro.props;
 const t = nav[lang];
 const cur = findLesson(current);
 const next = nextLesson(current);
 const showReview = Boolean(cur && cur.part !== '0' && (!next || next.part !== cur.part));
+const nextHasIntro = Boolean(next && cur && next.part !== cur.part && hasPartIntro(next.part));
 ---
 {showReview && cur && (
   <a class="sheet revcard" href={href(lang, `review/${cur.part}/`)}>
@@ -20,12 +22,19 @@ const showReview = Boolean(cur && cur.part !== '0' && (!next || next.part !== cu
   </a>
 )}
 {next
-  ? <a class="sheet nextcard" href={href(lang, next.path)}>
-      <span class="k">{t.next_h}</span>
-      <span class="nm display">{lessonName(lang, next)}</span>
-      <span class="pp">{fill(t.next_part, { n: next.part, p: partName(lang, next.part) })}</span>
-      <span class="go btn hl" aria-hidden="true"><span class="arr">→</span></span>
-    </a>
+  ? nextHasIntro
+    ? <a class="sheet nextcard introcard" href={href(lang, `intro/${next.part}/`)}>
+        <span class="k"><span class="start-badge">{t.start_badge}</span> · {t.part_intro}</span>
+        <span class="nm display">{fill(t.part_intro_cta, { n: next.part, p: partName(lang, next.part) })}</span>
+        <span class="pp">{t.part_intro_sub}</span>
+        <span class="go btn hl" aria-hidden="true"><span class="arr">→</span></span>
+      </a>
+    : <a class="sheet nextcard" href={href(lang, next.path)}>
+        <span class="k">{t.next_h}</span>
+        <span class="nm display">{lessonName(lang, next)}</span>
+        <span class="pp">{fill(t.next_part, { n: next.part, p: partName(lang, next.part) })}</span>
+        <span class="go btn hl" aria-hidden="true"><span class="arr">→</span></span>
+      </a>
   : <a class="sheet nextcard" href={href(lang) + '#route'}>
       <span class="k">{t.end_cta}</span>
       <span class="nm display">{t.end_h}</span>
@@ -42,6 +51,8 @@ const showReview = Boolean(cur && cur.part !== '0' && (!next || next.part !== cu
     background: color-mix(in srgb, var(--a) 8%, var(--sheet)); transition: transform .12s, background-color .25s; }
   .revcard:hover { transform: translateY(-2px); }
   .revcard + .nextcard { margin-top: 14px; }
+  .introcard { border-color: var(--hl); border-inline-start: 5px solid var(--hl); background: color-mix(in srgb, var(--hl) 10%, var(--sheet)); }
+  .start-badge { display: inline-block; background: var(--hl); color: #15202b; padding: 1px 7px; border-radius: 6px; font-weight: 800; }
   .k { grid-area: k; font: 600 12px var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
   :global(html[dir="rtl"]) .k { letter-spacing: 0; font-family: var(--body); }
   .nm { grid-area: nm; font-size: 26px; line-height: 1.15; margin: 2px 0; }

@@ -1,0 +1,113 @@
+---
+id: grid
+short: Grid clustering (STING)
+title: Grid-based clustering (STING)
+lede: Slice the space into uniform cells, summarise each cell once, and merge neighbouring dense cells into clusters.
+figure:
+  caption: Shaded squares are dense grid cells. Adjacent dense cells merge into one cluster; lone crosses stay noise.
+steps_h: How grid-based clustering works
+steps:
+  - Divide the feature space into a fixed G × G grid of rectangular cells.
+  - Scan the points once to store summary statistics for every cell, such as point count and cell mean.
+  - Keep cells whose count reaches the density threshold and mark sparse cells as noise.
+  - Merge orthogonally adjacent dense cells into connected clusters without comparing point-to-point distances.
+quick:
+  steps:
+    - Slice the whole space into a G × G grid
+    - Count points and store summary stats inside each cell
+    - Keep cells above the threshold and drop sparse ones
+    - Merge touching dense cells into finished clusters
+  caution: Cell boundaries are straight, so a coarse grid can blur curved edges.
+  scene: grid-cluster
+  words:
+    rule: minPts = 3
+    grid: Slice grid
+    count: Count cells
+    dense: Dense cells
+    merged: Merged
+    noise: Sparse / noise
+caution:
+  h: Grid resolution controls speed and shape
+  p: Too few cells merge separate groups together into giant blocks. Too many tiny cells split a real cluster into empty gaps, turning genuine points into noise.
+play:
+  short: Adjust grid size and density threshold, then hover cells to inspect stats.
+  short_touch: Adjust grid size and density threshold, then tap cells to inspect stats.
+  p: Hover over any grid cell to read its stored count and mean. Slide Grid size and Min points to see how resolution shapes the clusters, then try Moons or Noisy blobs.
+  p_touch: Tap any grid cell to read its stored count and mean. Slide Grid size and Min points to see how resolution shapes the clusters, then try Moons or Noisy blobs.
+ui:
+  preset: Points
+  three: Three blobs
+  noisy: Noisy blobs
+  five: Five blobs
+  moons: Moons
+  uneven: Uneven sizes
+  grid_size: Grid size
+  minpts: Min points/cell
+  reset: Reset settings
+  board: Grid clustering board. Use arrow keys to inspect cells.
+  figure_board: Uniform grid over points with dense cells shaded by cluster and sparse outliers marked as crosses.
+  clusters: Clusters
+  dense_cells: Dense cells
+  noise_count: Noise points
+  cell_hint: Hover any cell to inspect its STING summary statistics.
+  cell_fmt: "Cell ({r}, {c}) · {n} pts"
+  cell_dense: "Dense · Cluster {c}"
+  cell_sparse: Sparse (noise)
+  leg_dense: Dense cell (count ≥ threshold)
+  leg_sparse: Sparse cell (ignored as noise)
+quiz:
+  - q: Why is grid-based clustering so fast on huge datasets?
+    a:
+      - It clusters grid cells instead of all pairs of points
+      - It throws away every point before counting cells
+      - It only ever builds two fixed rectangular clusters
+    correct: 0
+    right: Yes. Once points are binned, clustering time depends on the number of grid cells, not the dataset size.
+    wrong: Grid clustering keeps every point's contribution inside cell summaries, then merges only the cells.
+  - q: What happens if you make the grid cells way too tiny while keeping Min points high?
+    a:
+      - Every cluster smoothly merges into one giant blob
+      - Points spread across cells so most cells look sparse
+      - The algorithm switches automatically to K-Means
+    correct: 1
+    right: Yes. Tiny cells hold fewer points each, so genuine groups fall below the density threshold.
+    wrong: Smaller cells split the same points across more boxes, lowering each cell's count.
+code: |
+  import numpy as np
+  import pandas as pd
+  from collections import deque
+
+  url = "https://raw.githubusercontent.com/Mohammad-QT/ML_DL_Vis/main/datasets/clustering_points.csv"
+  X = pd.read_csv(url)[["x", "y"]].to_numpy()
+  G, min_pts = 8, 3
+  lo, hi = X.min(axis=0), X.max(axis=0) + 1e-9
+  coords = np.clip(((X - lo) / (hi - lo) * G).astype(int), 0, G - 1)
+  counts = np.zeros((G, G), dtype=int)
+  for c, r in coords:
+      counts[r, c] += 1
+  cell_id = np.full((G, G), -1)
+  cid = 0
+  for r in range(G):
+      for c in range(G):
+          if counts[r, c] < min_pts or cell_id[r, c] != -1:
+              continue
+          q = deque([(r, c)])
+          cell_id[r, c] = cid
+          while q:
+              cr, cc = q.popleft()
+              for dr, dc in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
+                  nr, nc = cr + dr, cc + dc
+                  if 0 <= nr < G and 0 <= nc < G and counts[nr, nc] >= min_pts and cell_id[nr, nc] == -1:
+                      cell_id[nr, nc] = cid
+                      q.append((nr, nc))
+          cid += 1
+  groups = np.array([cell_id[r, c] for c, r in coords])
+  print(f"Clusters: {cid}, Noise points: {(groups == -1).sum()}")
+deeper:
+  example: On an 8 × 8 grid with min_pts = 3, cell (2, 3) holds 7 points so it stays dense; a neighbouring dense cell (2, 4) merges with it into Cluster 1, while a cell with 1 point is marked noise.
+  maths: Space is partitioned into Gᵈ cells storing summary tuples (n, μ, σ). Clustering runs in O(N + G²) instead of O(N²) pairwise distances.
+  when: Ideal for massive spatial datasets (maps, sensor grids, GIS) where fast queryable cell summaries matter more than razor-sharp diagonal boundaries.
+---
+Most clustering algorithms compare points against other points or centres. Grid-based methods like **STING** and **CLIQUE** flip the problem: they divide the <mark>space itself</mark> into a uniform grid of rectangular cells first.
+
+Once every cell stores its count and mean, the algorithm never needs to measure distances between millions of points again. It simply keeps cells packed with enough points and glues touching dense cells together.

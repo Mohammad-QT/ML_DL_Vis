@@ -1,0 +1,94 @@
+---
+id: gmm
+short: GMM
+title: Gaussian Mixture Models (GMM)
+lede: Model each cluster as a flexible Gaussian oval and give every point soft membership probabilities instead of one hard label.
+figure:
+  caption: Solid and dashed ellipses mark 1σ and 2σ spreads. Ringed dots sit in overlap zones with split probabilities.
+steps_h: How GMM (EM) works
+steps:
+  - Choose <b>K</b> Gaussian distributions, each with a centre, a spread ellipse, and a mixing weight.
+  - <b>E-step (Expectation)</b> — compute each point's soft probability of belonging to every Gaussian.
+  - <b>M-step (Maximisation)</b> — stretch, rotate, and move each ellipse to match its weighted points.
+  - Repeat E and M steps until the ellipses and log-likelihood stop improving.
+quick:
+  steps:
+    - Place K starting Gaussian ovals over the points
+    - E-step calculates soft probabilities for every point
+    - M-step stretches and shifts each oval to fit
+    - Repeat until log-likelihood stops climbing
+  caution: You still pick K upfront, and bad random starts can settle in a local optimum.
+  scene: gmm
+  words:
+    k: K = 2
+    init: Start ovals
+    estep: E-step (soft)
+    mstep: M-step (stretch)
+    done: Converged
+    split: 62% A · 38% B
+    soft: Borderline (soft split)
+caution:
+  h: Flexible ovals need enough points
+  p: Unlike K-Means circles, GMM learns a full covariance ellipse for every cluster. With too many clusters and very few points, an ellipse can collapse onto a single dot unless regularized.
+play:
+  short: Step through EM, watch ellipses stretch, and hover dots to see soft probabilities.
+  short_touch: Step through EM, watch ellipses stretch, and tap dots to see soft probabilities.
+  p: Hover over any dot (especially yellow-ringed borderline dots) to see its exact probability split across clusters. Press Step EM or Run EM to watch round starting ovals tilt into stretched ellipses.
+  p_touch: Tap any dot (especially yellow-ringed borderline dots) to see its exact probability split across clusters. Press Step EM or Run EM to watch round starting ovals tilt into stretched ellipses.
+ui:
+  preset: Points
+  stretched: Stretched ovals
+  overlap: Overlapping blobs
+  three: Three blobs
+  uneven: Uneven sizes
+  k: Gaussians (K)
+  run: Run EM
+  step: Step EM
+  reseed: Re-seed
+  reset: Reset
+  board: GMM board. Hover or use arrow keys to inspect a point's soft probabilities.
+  figure_board: Three tilted Gaussian ellipses wrapping stretched clusters with ringed overlap points.
+  prob_h: Soft membership probabilities
+  prob_note: Hover any point to inspect how GMM splits probability across Gaussians.
+  ll_h: Log-likelihood (EM progress)
+  ll_note: Every EM step climbs higher until the ellipses settle.
+  status: "EM iterations: {n} · Log-likelihood: {ll}"
+  done: Converged
+  gaussian_n: "Gaussian {n}"
+  soft_tag: Soft overlap point
+  certain_tag: High-confidence point
+quiz:
+  - q: How is GMM fundamentally different from K-Means on overlapping points?
+    a:
+      - GMM outputs soft membership probabilities per cluster
+      - GMM always deletes points that sit between clusters
+      - GMM forces every cluster into an identical circle
+    correct: 0
+    right: Yes. GMM is a probabilistic model-based method that assigns soft probabilities instead of one rigid label.
+    wrong: K-Means gives one hard label and round circles; GMM gives soft probabilities and tilted ellipses.
+  - q: What does the M-step of the EM algorithm update?
+    a:
+      - Only the random seed used to load the dataset
+      - Each Gaussian's weight, centre, and covariance oval
+      - The number of features stored in the CSV table
+    correct: 1
+    right: Yes. The M-step re-estimates each Gaussian's mean, covariance shape, and weight from the E-step responsibilities.
+    wrong: In EM, the E-step scores soft responsibilities and the M-step reshapes the Gaussians to fit them.
+code: |
+  import pandas as pd
+  from sklearn.mixture import GaussianMixture
+
+  url = "https://raw.githubusercontent.com/Mohammad-QT/ML_DL_Vis/main/datasets/clustering_points.csv"
+  X = pd.read_csv(url)[["x", "y"]]
+  model = GaussianMixture(n_components=3, covariance_type="full", random_state=42)
+  groups = model.fit_predict(X)
+  probs = model.predict_proba(X)
+  print("First 3 soft probability rows:\n", probs[:3].round(2))
+deeper:
+  example: A point sitting between Cluster 1 and Cluster 2 gets [0.64, 0.36] instead of a blunt label 0, while stretched diagonal clouds get tilted covariance ellipses.
+  maths: Models p(x) = Σ πₖ 𝒩(x | μₖ, Σₖ) and maximises log-likelihood via alternating E-step responsibilities rᵢₖ and M-step parameter updates.
+  when: Shines when clusters are elliptical, stretched, differently sized, or overlapping and you want uncertainty estimates (probabilities) per point.
+---
+The four geometric clustering methods give every point one rigid hard label. **Gaussian Mixture Models (<bdi>GMM</bdi>)** belong to the fifth family — <mark>model-based (probabilistic) clustering</mark>.
+
+Instead of carving straight fences, GMM assumes your data came from **K** overlapping bell curves (Gaussians). Every point receives a soft probability split across clusters, and each oval can stretch and rotate to hug elongated clouds that K-Means cuts in half.

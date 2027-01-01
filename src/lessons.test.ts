@@ -106,7 +106,7 @@ describe('Go Deeper, missions, quiz why, and regression predict', () => {
         checked++;
       }
     }
-    expect(checked).toBe(39);
+    expect(checked).toBe(41);
   });
 
   it('has valid regression predict challenges matching across languages', () => {
