@@ -7,6 +7,7 @@ import PartProgress from './PartProgress.astro';
 import { common, fill, href, review as reviewText, type Lang } from '../i18n/ui';
 import { PARTS, findLesson, lessonName, partName, type PartId } from '../course';
 import { PART_REVIEWS, bi, type ReviewPartId } from '../review/data';
+import { hasPartIntro } from '../intro/data';
 import type { ClientReviewQuestion } from '../review/client';
 
 interface Props {
@@ -22,6 +23,7 @@ const pTitle = partName(lang, part);
 const partIdx = PARTS.findIndex(p => p.id === part);
 const nextPart = PARTS[partIdx + 1];
 const nextLesson = nextPart?.lessons[0];
+const nextUsesIntro = Boolean(nextPart && hasPartIntro(nextPart.id));
 
 const clientQuestions: ClientReviewQuestion[] = data.quiz.map(item => {
   const l = findLesson(item.lessonKey)!;
@@ -194,9 +196,9 @@ const clientQuestions: ClientReviewQuestion[] = data.quiz.map(item => {
   </section>
 
   {nextLesson ? (
-    <a class="sheet rv-next" href={href(lang, nextLesson.path)}>
+    <a class="sheet rv-next" href={nextUsesIntro ? href(lang, `intro/${nextPart.id}/`) : href(lang, nextLesson.path)}>
       <span class="k mono">{fill(t.next_part, { n: nextPart.id, p: partName(lang, nextPart.id) })}</span>
-      <span class="nm display">{lessonName(lang, nextLesson)}</span>
+      <span class="nm display">{nextUsesIntro ? `${partName(lang, nextPart.id)} — ${lang === 'ar' ? 'مقدمة القسم' : 'Part intro'}` : lessonName(lang, nextLesson)}</span>
       <span class="go btn hl" aria-hidden="true"><span class="arr">→</span></span>
     </a>
   ) : (

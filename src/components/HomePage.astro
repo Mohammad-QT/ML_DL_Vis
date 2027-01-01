@@ -104,8 +104,18 @@ const REG: Array<[keyof typeof t, string]> = [
     <ol class="route">
       <li class="stop first"><div class="pt">0</div><div class="sheet body"><h3 class="display"><a href={href(lang, prepPath('start'))} data-lesson="0/start">{t.p0}</a></h3><p>{t.p0_d}</p></div></li>
       <li class="stop"><div class="pt">1</div><div class="sheet body"><h3 class="display"><a href={href(lang, prepPath('missing'))}>{t.p1}</a><small>4 {t.lessons}</small></h3><p>{t.p1_d}</p>
+        <a class="intro-banner" href={href(lang, 'intro/1/')} data-part-intro-link="1">
+          <span class="ib-badge mono">{nt.start_badge}</span>
+          <span class="ib-text"><b>{nt.part_intro}</b> — {nt.part_intro_sub}</span>
+          <span class="arr" aria-hidden="true">→</span>
+        </a>
         <div class="links">{PART1.map(id => <a class="chip" href={href(lang, prepPath(id))} data-lesson={`1/${id}`}>{pn[`n_${id}` as keyof typeof pn]}</a>)}</div></div></li>
       <li class="stop"><div class="pt">2</div><div class="sheet body"><h3 class="display"><span>{t.p2}</span><small>{regression.length} {t.lessons}</small></h3><p>{t.p2_d}</p>
+        <a class="intro-banner" href={href(lang, 'intro/2/')} data-part-intro-link="2">
+          <span class="ib-badge mono">{nt.start_badge}</span>
+          <span class="ib-text"><b>{nt.part_intro}</b> — {nt.part_intro_sub}</span>
+          <span class="arr" aria-hidden="true">→</span>
+        </a>
         <div class="minis">{REG.map(([k, path], i) => (
           <a class="mini" href={href(lang, regPath(REGRESSION[i]))} data-lesson={`2/${REGRESSION[i]}`}><svg viewBox="0 0 80 48" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke="var(--ink)" stroke-width="1.8" stroke-linecap="round" set:html={path} /><g fill="var(--a)">{dots.map(([x, y]) => <circle cx={x} cy={y} r="2.2" />)}</g></svg><span>{t[k]}</span></a>
         ))}{regression.filter(item => item.extra).map(item => (
@@ -123,12 +133,22 @@ const REG: Array<[keyof typeof t, string]> = [
         ))}</div>
       </div></li>
       <li class="stop"><div class="pt">3</div><div class="sheet body"><h3 class="display"><span>{t.p3}</span><small>7 {t.lessons}</small></h3><p>{t.p3_d}</p>
+        <a class="intro-banner" href={href(lang, 'intro/3/')} data-part-intro-link="3">
+          <span class="ib-badge mono">{nt.start_badge}</span>
+          <span class="ib-text"><b>{nt.part_intro}</b> — {nt.part_intro_sub}</span>
+          <span class="arr" aria-hidden="true">→</span>
+        </a>
         <div class="minis">{MODEL_NAMES.map(n => lessonHref[n]
           ? <a class="mini" href={lessonHref[n]} data-lesson={`3/${n}`}><canvas class="board" data-m={n} aria-hidden="true"></canvas><span>{m(n)}</span></a>
           : <div class="mini soon"><canvas class="board" data-m={n} aria-hidden="true"></canvas><span>{m(n)}</span><small>{t.soon}</small></div>
         )}</div>
       </div></li>
       <li class="stop"><div class="pt">4</div><div class="sheet body"><h3 class="display"><span>{t.p4}</span><small>{clustering.length} {t.lessons}</small></h3><p>{t.p4_d}</p>
+        <a class="intro-banner" href={href(lang, 'intro/4/')} data-part-intro-link="4">
+          <span class="ib-badge mono">{nt.start_badge}</span>
+          <span class="ib-text"><b>{nt.part_intro}</b> — {nt.part_intro_sub}</span>
+          <span class="arr" aria-hidden="true">→</span>
+        </a>
         <div class="minis">{clustering.map(item => (
           <a class="mini" href={href(lang, item.path)} data-lesson={item.key}>
             <svg viewBox="0 0 80 48" preserveAspectRatio="none" aria-hidden="true" fill="none" stroke-width="1.5">
@@ -141,6 +161,16 @@ const REG: Array<[keyof typeof t, string]> = [
                 <path d="M0 29L35 24L44 0M35 24L58 48" stroke="var(--rule)" />
                 <path d="M14 15h8m-4-4v8" stroke="var(--a)" /><path d="M56 13h8m-4-4v8" stroke="var(--b)" /><path d="M31 36h8m-4-4v8" stroke="var(--ok)" />
                 <g fill="var(--ink)" stroke="none">{[[11, 12], [24, 10], [16, 21], [65, 17], [55, 8], [64, 7], [28, 35], [36, 29], [42, 39]].map(([x, y]) => <circle cx={x} cy={y} r="1.6" />)}</g>
+              </> : item.id === 'grid' ? <>
+                <path d="M20 4V44M40 4V44M60 4V44M4 17H76M4 31H76" stroke="var(--rule)" stroke-width="1" />
+                <rect x="21" y="18" width="18" height="12" rx="1.5" fill="var(--a)" fill-opacity=".28" stroke="var(--a)" />
+                <rect x="41" y="18" width="18" height="12" rx="1.5" fill="var(--a)" fill-opacity=".28" stroke="var(--a)" />
+                <rect x="41" y="32" width="18" height="11" rx="1.5" fill="var(--b)" fill-opacity=".28" stroke="var(--b)" />
+                <path d="M10 9l3 3m0-3-3 3M68 36l3 3m0-3-3 3" stroke="var(--muted)" />
+              </> : item.id === 'gmm' ? <>
+                <ellipse cx="28" cy="24" rx="20" ry="9" transform="rotate(-24 28 24)" fill="var(--a)" fill-opacity=".2" stroke="var(--a)" stroke-dasharray="3 2" />
+                <ellipse cx="52" cy="25" rx="20" ry="9" transform="rotate(-24 52 25)" fill="var(--b)" fill-opacity=".2" stroke="var(--b)" stroke-dasharray="3 2" />
+                <circle cx="40" cy="24" r="3" fill="var(--hl)" stroke="var(--ink)" stroke-width="1.2" />
               </> : <>
                 <path d="M19 29V8H60V23M39.5 8V4" stroke="var(--muted)" />
                 <path d="M10 43V29H28V43" stroke="var(--a)" /><path d="M48 43V23H72V43" stroke="var(--b)" />
@@ -151,6 +181,11 @@ const REG: Array<[keyof typeof t, string]> = [
         ))}</div>
       </div></li>
       <li class="stop"><div class="pt">5</div><div class="sheet body"><h3 class="display"><span>{t.p5}</span><small>{rules.length} {t.lessons}</small></h3><p>{t.p5_d}</p>
+        <a class="intro-banner" href={href(lang, 'intro/5/')} data-part-intro-link="5">
+          <span class="ib-badge mono">{nt.start_badge}</span>
+          <span class="ib-text"><b>{nt.part_intro}</b> — {nt.part_intro_sub}</span>
+          <span class="arr" aria-hidden="true">→</span>
+        </a>
         <div class="minis">{rules.map(item => (
           <a class="mini" href={href(lang, item.path)} data-lesson={item.key}>
             <RulesFigure eclat={item.id === 'eclat'} /><span><bdi>{lessonName(lang, item)}</bdi></span>
@@ -158,6 +193,11 @@ const REG: Array<[keyof typeof t, string]> = [
         ))}</div>
       </div></li>
       <li class="stop"><div class="pt">6</div><div class="sheet body"><h3 class="display"><span>{t.p6}</span><small>{bandit.length} {t.lessons}</small></h3><p>{t.p6_d}</p>
+        <a class="intro-banner" href={href(lang, 'intro/6/')} data-part-intro-link="6">
+          <span class="ib-badge mono">{nt.start_badge}</span>
+          <span class="ib-text"><b>{nt.part_intro}</b> — {nt.part_intro_sub}</span>
+          <span class="arr" aria-hidden="true">→</span>
+        </a>
         <div class="minis">{bandit.map(item => (
           <a class="mini" href={href(lang, item.path)} data-lesson={item.key}>
             <svg viewBox="0 0 80 48" preserveAspectRatio="none" aria-hidden="true" fill="none" stroke-width="1.5">
@@ -179,6 +219,11 @@ const REG: Array<[keyof typeof t, string]> = [
         ))}</div>
       </div></li>
       <li class="stop"><div class="pt">7</div><div class="sheet body"><h3 class="display"><span>{t.p7}</span><small>{nlp.length} {t.lessons}</small></h3><p>{t.p7_d}</p>
+        <a class="intro-banner" href={href(lang, 'intro/7/')} data-part-intro-link="7">
+          <span class="ib-badge mono">{nt.start_badge}</span>
+          <span class="ib-text"><b>{nt.part_intro}</b> — {nt.part_intro_sub}</span>
+          <span class="arr" aria-hidden="true">→</span>
+        </a>
         <div class="minis">{nlp.map(item => (
           <a class="mini" href={href(lang, item.path)} data-lesson={item.key}>
             <svg viewBox="0 0 80 48" preserveAspectRatio="none" aria-hidden="true" fill="none" stroke-width="2">
@@ -190,6 +235,11 @@ const REG: Array<[keyof typeof t, string]> = [
         ))}</div>
       </div></li>
       <li class="stop"><div class="pt">8</div><div class="sheet body"><h3 class="display"><span>{t.p8}</span><small>{deep.length} {t.lessons}</small></h3><p>{t.p8_d}</p>
+        <a class="intro-banner" href={href(lang, 'intro/8/')} data-part-intro-link="8">
+          <span class="ib-badge mono">{nt.start_badge}</span>
+          <span class="ib-text"><b>{nt.part_intro}</b> — {nt.part_intro_sub}</span>
+          <span class="arr" aria-hidden="true">→</span>
+        </a>
         <div class="minis">{deep.map(item => (
           <a class="mini" href={href(lang, item.path)} data-lesson={item.key}>
             <svg viewBox="0 0 80 48" preserveAspectRatio="none" aria-hidden="true" fill="none" stroke-width="1.2">
@@ -208,6 +258,11 @@ const REG: Array<[keyof typeof t, string]> = [
         ))}</div>
       </div></li>
       <li class="stop"><div class="pt">9</div><div class="sheet body"><h3 class="display"><span>{t.p9}</span><small>{dimred.length} {t.lessons}</small></h3><p>{t.p9_d}</p>
+        <a class="intro-banner" href={href(lang, 'intro/9/')} data-part-intro-link="9">
+          <span class="ib-badge mono">{nt.start_badge}</span>
+          <span class="ib-text"><b>{nt.part_intro}</b> — {nt.part_intro_sub}</span>
+          <span class="arr" aria-hidden="true">→</span>
+        </a>
         <div class="minis">{dimred.map(item => (
           <a class="mini" href={href(lang, item.path)} data-lesson={item.key}>
             <svg viewBox="0 0 80 48" preserveAspectRatio="none" aria-hidden="true" fill="none" stroke-width="1.5">
@@ -229,6 +284,11 @@ const REG: Array<[keyof typeof t, string]> = [
         ))}</div>
       </div></li>
       <li class="stop"><div class="pt">10</div><div class="sheet body"><h3 class="display"><a href={href(lang, metrics.path)}>{t.p10}</a><small>{selection.length} {t.lessons}</small></h3><p>{t.p10_d}</p>
+        <a class="intro-banner" href={href(lang, 'intro/10/')} data-part-intro-link="10">
+          <span class="ib-badge mono">{nt.start_badge}</span>
+          <span class="ib-text"><b>{nt.part_intro}</b> — {nt.part_intro_sub}</span>
+          <span class="arr" aria-hidden="true">→</span>
+        </a>
         <div class="minis">
           <a class="mini" href={href(lang, metrics.path)} data-lesson={metrics.key}>
             <svg viewBox="0 0 80 48" preserveAspectRatio="none" aria-hidden="true" fill="none" stroke-width="1.5">
@@ -319,6 +379,16 @@ const REG: Array<[keyof typeof t, string]> = [
   .stop h3 a:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
   .stop .links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
   .stop .links a.chip { text-decoration: none; }
+  .intro-banner {
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px;
+    margin-top: 12px; padding: 10px 14px; border-radius: 12px; text-decoration: none; color: var(--ink);
+    border: 1.5px solid var(--hl); background: color-mix(in srgb, var(--hl) 14%, var(--sheet));
+    transition: transform .12s, border-color .12s;
+  }
+  .intro-banner:hover { transform: translateY(-2px); border-color: var(--ink); }
+  .ib-badge { font-size: 11px; font-weight: 800; text-transform: uppercase; background: var(--hl); color: #15202b; padding: 2px 8px; border-radius: 99px; white-space: nowrap; }
+  :global(html[dir="rtl"]) .ib-badge { font-family: var(--body); }
+  .ib-text { font-size: 14px; line-height: 1.35; }
   .minis { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; margin-top: 14px; }
   .mini { text-decoration: none; border: 1.5px solid var(--rule); border-radius: 12px; padding: 6px; background: var(--paper); transition: border-color .12s, transform .12s; }
   a.mini:hover { border-color: var(--ink); transform: translateY(-2px); }

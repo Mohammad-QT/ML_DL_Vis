@@ -1,0 +1,103 @@
+import type { PartIntroData } from '../types';
+
+export const INTRO_P4: PartIntroData = {
+  part: '4',
+  kicker: { en: 'Part 4 · Start here', ar: 'الجزء 4 · ابدأ من هنا' },
+  title: { en: 'Before the algorithms: why & how we cluster', ar: 'قبل الخوارزميات: لماذا التجميع (<bdi>Clustering</bdi>) وكيف نختار؟' },
+  lede: {
+    en: 'Most real-world data arrives with zero labels. See why Clustering matters, watch labels disappear, and explore all 5 clustering methods in one visual tree.',
+    ar: 'معظم بيانات الواقع تصل بلا تسميات. اكتشف لماذا نحتاج التجميع، وشاهد بالرسوم والحركة كيف تقسّم 4 طرق هندسية وطريقة احتمالية واحدة نفس البيانات.',
+  },
+  sections: [
+    { id: 'why', label: { en: 'Why clustering?', ar: 'لماذا التجميع؟' } },
+    { id: 'shift', label: { en: 'Classification → Clustering', ar: 'من التصنيف للتجميع' } },
+    { id: 'split', label: { en: '4 + 1: Hard vs Soft', ar: '4 + 1: قاطع ضد ناعم' } },
+    { id: 'tree', label: { en: 'The Clustering Tree', ar: 'شجرة التجميع' } },
+    { id: 'match', label: { en: 'Quick visual check', ar: 'اختبار بصري سريع' } },
+  ],
+  whyHeading: { en: '1. Why Clustering? When nobody gave you labels', ar: '1. لماذا التجميع؟ عندما لا يخبرك أحد بالإجابة' },
+  whySub: {
+    en: 'Hand-labeling millions of customers, songs, or pixels is slow, costly, or impossible — Clustering discovers structure first.',
+    ar: 'تصنيف ملايين الزبائن أو الأغاني أو الصور يدويًا مكلف أو مستحيل — التجميع يكشف الأنماط المخفية تلقائيًا.',
+  },
+  whyRule: {
+    en: 'Think of Clustering as an automatic explorer: you hand it raw data, and it hands back meaningful groups you did not even know existed.',
+    ar: 'تخيّل التجميع كمستكشف ذكي: تعطيه بيانات خام بلا عناوين، فيرجّع لك مجموعات متشابهة لم تكن تعرف بوجودها أصلًا.',
+  },
+  whyCards: [
+    { id: 'customers', icon: 'customers', tag: { en: 'Marketing', ar: 'التسويق' }, title: { en: 'Customer segments', ar: 'تقسيم الزبائن' }, desc: { en: 'Spot VIP spenders, bargain hunters, and occasional buyers automatically from purchase logs.', ar: 'اكتشف فئات الزبائن (دائمين، باحثين عن العروض، كبار المشترين) تلقائيًا من سجل الشراء.' } },
+    { id: 'anomaly', icon: 'anomaly', tag: { en: 'Security', ar: 'الأمن والاحتيال' }, title: { en: 'Fraud & outlier alerts', ar: 'كشف الاحتيال والشواذ' }, desc: { en: 'Normal transactions form dense clusters; a sudden stolen card stands alone far outside.', ar: 'العمليات الطبيعية تتجمّع في كتل كثيفة، بينما العملية المشبوهة تظهر معزولة وحدها.' } },
+    { id: 'music', icon: 'music', tag: { en: 'Discovery', ar: 'التوصيات' }, title: { en: 'Playlists & recommendations', ar: 'قوائم التشغيل والتوصيات' }, desc: { en: 'Group songs, movies, or news articles by vibe and listening habits without manual genres.', ar: 'جمّع الأغاني والأفلام والمقالات حسب الذوق المتقارب دون تصنيف يدوي لكل عنصر.' } },
+    { id: 'medical', icon: 'medical', tag: { en: 'Science & Images', ar: 'الطب والصور' }, title: { en: 'Medical scans & compression', ar: 'الصور الطبية والضغط' }, desc: { en: 'Segment tissue regions in MRI scans or group similar colors to shrink huge images.', ar: 'افصل مناطق الأنسجة في الصور الطبية أو اختصر ملايين الألوان إلى بضع مجموعات رئيسية.' } },
+  ],
+  hookHeading: { en: '2. From Classification to Clustering (watch the shift)', ar: '2. الانتقال من التصنيف إلى التجميع (شاهد الفرق)' },
+  hookSub: {
+    en: 'Click each stage or press Play to watch what happens the moment target labels disappear.',
+    ar: 'اضغط على كل مرحلة أو زر التشغيل لترى ما يحدث لحظة اختفاء التسميات من البيانات.',
+  },
+  hookStages: [
+    { id: 'labeled', badge: { en: 'Part 3 · Supervised', ar: 'الجزء 3 · موجّه' }, title: { en: 'Labels exist', ar: 'التسميات موجودة' }, caption: { en: 'You already know Blue vs Red, so the model draws a separating fence.', ar: 'أنت تعرف الأزرق والأحمر مسبقًا، فالنموذج يرسم حدًا يفصل بينهما.' } },
+    { id: 'stripped', badge: { en: 'The shift', ar: 'نقطة التحوّل' }, title: { en: 'Labels vanish!', ar: 'تختفي التسميات!' }, caption: { en: 'No y column, no right answers — only raw (x, y) coordinates remain.', ar: 'لا يوجد عمود إجابة صحيحة — فقط نقاط خام بلا ألوان في الفضاء.' } },
+    { id: 'grouped', badge: { en: 'Part 4 · Unsupervised', ar: 'الجزء 4 · غير موجّه' }, title: { en: 'Hidden structure emerges', ar: 'تظهر البنية المخفية' }, caption: { en: 'Clustering uncovers natural groups — and there are 5 distinct ways to do it.', ar: 'التجميع يكتشف المجموعات الطبيعية — وهناك 5 طرق رئيسية لفعل ذلك.' } },
+  ],
+  split: {
+    heading: { en: '3. Why 4 + 1? Hard geometry vs Soft probability', ar: '3. لماذا 4 + 1؟ الفرق بين الطرق الهندسية والاحتمالية' },
+    sub: { en: 'Drag the test dot across the gap to feel the exact difference between the 4 hard methods and the 1 model-based method (GMM).', ar: 'حرّك النقطة بين المجموعتين لتشاهد فورًا الفرق بين الطرق الأربع القاطعة والطريقة الخامسة الاحتمالية (GMM).' },
+    sliderLabel: { en: 'Slide the test dot between Group A and Group B', ar: 'حرّك نقطة الاختبار بين المجموعة أ والمجموعة ب' },
+    sliderMin: 10, sliderMax: 90, sliderDefault: 48,
+    leftCount: '4', leftTitle: { en: '4 Geometric Methods (Hard)', ar: '4 طرق هندسية (انتماء قاطع)' }, leftSub: { en: 'Partitioning · Hierarchical · Density · Grid — every dot gets one strict label (100% or 0%).', ar: 'التقسيم · الهرمي · الكثافة · الشبكة — كل نقطة تتبع مجموعة واحدة فقط (100% أو 0%).' },
+    rightCount: '1', rightTitle: { en: '1 Model-Based Method (Soft)', ar: 'طريقة واحدة بالنماذج (انتماء ناعم)' }, rightSub: { en: 'GMM fits overlapping probability bell curves — borderline dots split smoothly (e.g. 64% / 36%).', ar: 'GMM تبني توزيعات احتمالية متداخلة — النقاط الحدودية تأخذ نسبًا متدرّجة (مثل 64% / 36%).' },
+    mode: 'hard-soft',
+    meterA: { en: 'Group A', ar: 'المجموعة أ' },
+    meterB: { en: 'Group B', ar: 'المجموعة ب' },
+  },
+  treeHeading: { en: '4. The Clustering Tree — pick any method or algorithm', ar: '4. شجرة التجميع التفاعلية — استكشف الطريقة وانتقل للخوارزمية' },
+  treeSub: { en: 'Click any Method node to watch its live animation below, or click an Algorithm badge to jump straight into its interactive lesson.', ar: 'اضغط على أي طريقة (Method) لمشاهدة حركتها مباشرة بالأسفل، أو اضغط على اسم الخوارزمية للانتقال فورًا إلى درسها.' },
+  treeRoot: { en: 'Clustering · 5 Core Methods', ar: 'التجميع · 5 طرق رئيسية' },
+  trunks: [
+    {
+      id: 'primary',
+      title: { en: '4 Hard / Geometric Methods', ar: '4 طرق هندسية (Hard)' },
+      sub: { en: 'Group points by centres, merges, density, or cells', ar: 'تجمع النقاط بالمراكز أو الدمج أو الكثافة أو المربّعات' },
+      count: '4',
+    },
+    {
+      id: 'secondary',
+      title: { en: '1 Soft / Probabilistic Method', ar: '1 طريقة احتمالية (Soft · المختلفة)' },
+      sub: { en: 'Assumes statistical distributions & outputs probabilities', ar: 'تفترض توزيعًا إحصائيًا وتعطي احتمالات ناعمة' },
+      count: '1',
+      accent: 'highlight',
+    },
+  ],
+  tableCols: { col3: { en: 'Needs K?', ar: 'تحتاج K؟' }, col4: { en: 'Noise handling', ar: 'الضوضاء' }, col5: { en: 'Shapes it handles', ar: 'الأشكال المناسبة' } },
+  tableHeading: { en: 'All 5 methods at a glance', ar: 'جدول مقارنة الطرق الخمس' },
+  methods: [
+    { id: 'partitioning', trunk: 'primary', methodName: { en: 'Partitioning-Based', ar: 'التقسيم (Partitioning)' }, tagline: { en: 'Slide K centres until round blobs settle.', ar: 'حرّك K مراكز حتى تستقر الكتل الدائرية.' }, lessonKey: '4/kmeans', shapeTag: { en: 'Round blobs', ar: 'كتل دائرية' }, assignTag: { en: 'Hard label', ar: 'تصنيف قاطع' }, speedTag: { en: 'Very fast · needs K', ar: 'سريعة · تحتاج K' }, chooseWhen: { en: 'You roughly know K and your groups look compact and spherical.', ar: 'تعرف تقريبًا عدد المجموعات K والكتل متماسكة وشبه دائرية.' }, col3: { en: 'Yes (K)', ar: 'نعم (K)' }, col4: { en: 'Sensitive', ar: 'حسّاسة للضوضاء' }, col5: { en: 'No (round)', ar: 'لا (دائرية)' }, otherAlgos: ['K-Medoids (PAM)', 'CLARA'] },
+    { id: 'hierarchical', trunk: 'primary', methodName: { en: 'Hierarchical-Based', ar: 'الهرمي (Hierarchical)' }, tagline: { en: 'Merge closest pairs into a cuttable family tree.', ar: 'ادمج أقرب زوجين تدريجيًا في شجرة قابلة للقطع.' }, lessonKey: '4/hierarchical', shapeTag: { en: 'Nested levels', ar: 'مستويات متداخلة' }, assignTag: { en: 'Hard tree cut', ar: 'قطع شجري قاطع' }, speedTag: { en: 'No K upfront · slower', ar: 'بلا K مسبق · أبطأ' }, chooseWhen: { en: 'You want to see the whole dendrogram hierarchy before deciding how many clusters to cut.', ar: 'تريد رؤية الشجرة الكاملة (Dendrogram) قبل أن تقرّر كم مجموعة تقطع.' }, col3: { en: 'No (cut tree)', ar: 'لا (قطع الشجرة)' }, col4: { en: 'Sensitive', ar: 'حسّاسة للضوضاء' }, col5: { en: 'Moderate', ar: 'متوسطة' }, otherAlgos: ['BIRCH', 'DIANA', 'Chameleon'] },
+    { id: 'density', trunk: 'primary', methodName: { en: 'Density-Based', ar: 'الكثافة (Density)' }, tagline: { en: 'Chain crowded neighbourhoods and drop lone noise.', ar: 'اربط المناطق المزدحمة واعزل النقاط الشاذة.' }, lessonKey: '4/dbscan', shapeTag: { en: 'Curved / arbitrary', ar: 'أشكال منحنية وغريبة' }, assignTag: { en: 'Hard + Noise (−1)', ar: 'قاطع + عزل ضوضاء' }, speedTag: { en: 'No K · tunes ε & minPts', ar: 'بلا K · تضبط ε' }, chooseWhen: { en: 'Clusters bend like moons or rings and messy outliers must stay out of every group.', ar: 'المجموعات منحنية كالهلالين وتريد عزل النقاط الشاذة خارج كل المجموعات.' }, col3: { en: 'No (ε, minPts)', ar: 'لا (ε وminPts)' }, col4: { en: 'Built-in (−1)', ar: 'ممتازة (−1)' }, col5: { en: 'Yes (any curve)', ar: 'نعم (أي شكل)' }, otherAlgos: ['OPTICS', 'HDBSCAN', 'DENCLUE'] },
+    { id: 'grid', trunk: 'primary', methodName: { en: 'Grid-Based', ar: 'الشبكة (Grid)' }, tagline: { en: 'Quantise space into cells, then merge dense squares.', ar: 'قسّم المساحة لمربّعات ثم ادمج الخلايا الكثيفة.' }, lessonKey: '4/grid', shapeTag: { en: 'Blocky / spatial maps', ar: 'خرائط ومربّعات مكانية' }, assignTag: { en: 'Hard cell merge', ar: 'دمج خلايا قاطع' }, speedTag: { en: 'Ultra-fast O(cells)', ar: 'فائقة السرعة O(خلايا)' }, chooseWhen: { en: 'Data is huge and spatial — summarising cells once beats pairwise point distances.', ar: 'البيانات ضخمة ومكانية — تلخيص الخلايا مرّة واحدة أسرع بكثير من مقارنة كل نقطتين.' }, col3: { en: 'No (G, minPts)', ar: 'لا (G وminPts)' }, col4: { en: 'Sparse cells', ar: 'الخلايا القليلة' }, col5: { en: 'Blocky curves', ar: 'أشكال شبكية' }, otherAlgos: ['CLIQUE', 'WaveCluster'] },
+    { id: 'model', trunk: 'secondary', methodName: { en: 'Model-Based (Probabilistic)', ar: 'النماذج الاحتمالية (Model-Based)' }, tagline: { en: 'Fit tilted Gaussian ovals and give soft probabilities.', ar: 'طابق أشكالًا بيضاوية غاوسية وأعطِ احتمالات ناعمة.' }, lessonKey: '4/gmm', shapeTag: { en: 'Tilted / overlapping ovals', ar: 'أشكال بيضاوية مائلة ومتداخلة' }, assignTag: { en: 'Soft probabilities', ar: 'احتمالات ناعمة (Soft)' }, speedTag: { en: 'EM steps · needs K', ar: 'خطوات EM · تحتاج K' }, chooseWhen: { en: 'Clusters stretch diagonally, overlap, or you need confidence percentages per point.', ar: 'المجموعات ممدّدة أو متداخلة، أو تحتاج نسبة ثقة واحتمال لكل نقطة.' }, col3: { en: 'Yes (K)', ar: 'نعم (K)' }, col4: { en: 'Low probability', ar: 'احتمال منخفض' }, col5: { en: 'Ellipses (tilted)', ar: 'بيضاوية مائلة' }, otherAlgos: ['COBWEB', 'SOM'] },
+  ],
+  matchHeading: { en: '5. Quick visual hook — spot the right method', ar: '5. اختبار بصري سريع — أي طريقة تختار؟' },
+  matchSub: { en: 'Look at each mini-plot and pick which clustering family fits best before starting the lessons.', ar: 'تأمّل كل رسم مصغّر واختر عائلة التجميع الأنسب قبل أن تبدأ الدروس.' },
+  matchCards: [
+    { id: 'm-ovals', visual: 'ovals', prompt: { en: 'Stretched overlapping clouds — and you want soft percentages (e.g. 65% / 35%).', ar: 'سحب بيضاوية ممدّدة ومتداخلة — وتحتاج نسب احتمال ناعمة (مثل 65% / 35%).' }, options: ['partitioning', 'grid', 'model'], correct: 2, why: { en: 'Model-Based (GMM) tilts covariance ellipses and outputs soft membership probabilities.', ar: 'الطريقة الاحتمالية (GMM) تدوّر الأشكال البيضاوية وتعطي احتمالات انتماء ناعمة.' } },
+    { id: 'm-moons', visual: 'moons', prompt: { en: 'Two curved crescents surrounded by scattered outliers.', ar: 'هلالان منحنيان وحولهما نقاط شاذة متفرّقة.' }, options: ['density', 'partitioning', 'hierarchical'], correct: 0, why: { en: 'Density-Based (DBSCAN) follows dense curves naturally and marks lone dots as noise.', ar: 'طريقة الكثافة (DBSCAN) تتّبع المنحنيات الكثيفة وتعزل النقاط الشاذة كضوضاء.' } },
+    { id: 'm-map', visual: 'map', prompt: { en: 'Millions of city GPS pings needing ultra-fast summary blocks.', ar: 'ملايين نقاط الخرائط وتحتاج تجميعًا فائق السرعة عبر مربّعات ملخّصة.' }, options: ['hierarchical', 'grid', 'model'], correct: 1, why: { en: 'Grid-Based (STING) slices space into cells once so runtime scales with grid cells, not millions of points.', ar: 'طريقة الشبكة (STING) تقسّم المساحة لخلايا مرّة واحدة فتعتمد السرعة على الخلايا لا على ملايين النقاط.' } },
+  ],
+  detailedHeading: { en: 'Detailed reference — foundations before you start', ar: 'الشرح المفصّل — الأساسيات قبل ما تبلّش' },
+  detailedSub: { en: 'The three core pillars behind every clustering algorithm, plus a side-by-side cheat sheet of all 5 methods.', ar: 'الركائز الثلاث الأساسية وراء كل خوارزميات التجميع، مع جدول مقارنة شامل للطرق الخمس.' },
+  detailedCards: [
+    { id: 'distance', badge: { en: 'Prerequisite · Part 1', ar: 'متطلّب أساسي · الجزء 1' }, title: { en: 'Similarity = Distance (scale first!)', ar: 'التشابه يعني المسافة (وحّد المقياس أولًا!)' }, body: { en: 'Almost every clustering method decides "similar" by measuring Euclidean distance. If Salary runs in tens of thousands and Age runs 18–65, Salary completely hijacks the clusters unless you run StandardScaler first.', ar: 'أغلب طرق التجميع تقيس التشابه بالمسافة الإقليدية. إذا كان الراتب بالآلاف والعمر بين 18 و65، فعمود الراتب رح يسيطر بالكامل على المجموعات ما لم تعمل توحيد مقياس (StandardScaler) أولًا.' }, formula: 'd(p, q) = √( Σ (pᵢ − qᵢ)² )' },
+    { id: 'eval', badge: { en: 'Evaluation', ar: 'التقييم بلا تسميات' }, title: { en: 'How do you score clusters without answers?', ar: 'كيف تقيّم المجموعات وما في إجابة صح؟' }, body: { en: 'Since there is no y_test accuracy, we measure internal quality: tight points inside each cluster (low WCSS / Elbow) and wide separation from neighbouring clusters (high Silhouette Score near +1, or low BIC/AIC for GMM).', ar: 'بما إنه ما في دقة اختبار (y_test)، بنقيس الجودة داخليًا: تقارب النقاط جوا كل مجموعة (انخفاض WCSS في مخطط الكوع) وتباعدها عن المجموعات المجاورة (ارتفاع Silhouette Score نحو +1، أو انخفاض BIC/AIC في GMM).' }, formula: 's(i) = (b(i) − a(i)) / max(a(i), b(i))  ∈ [−1, +1]' },
+    { id: 'tradeoff', badge: { en: 'Strategy', ar: 'الاختيار العملي' }, title: { en: 'No single method wins everywhere', ar: 'لا توجد طريقة واحدة تربح في كل الحالات' }, body: { en: 'Start with K-Means when blobs are round and fast speed matters. Switch to DBSCAN for curved shapes + outliers, Hierarchical to inspect nested trees, Grid (STING) for huge spatial maps, and GMM whenever clusters stretch or overlap.', ar: 'ابدأ بـ K-Means للكتل الدائرية السريعة. انتقل لـ DBSCAN للأشكال المنحنية والشواذ، وللهرمي لرؤية تفرّع الشجرة، وللشبكي (STING) للخرائط الضخمة، ولـ GMM عندما تتمدّد المجموعات أو تتداخل وتحتاج احتمالات.' } },
+  ],
+  videoHeading: { en: 'Watch & learn — visual video overview', ar: 'شاهد وتعلّم — فيديو تمهيدي عن التجميع' },
+  videoSub: { en: 'Prefer a quick narrated walk-through before jumping into the interactive boards? Watch right here.', ar: 'بتحب تحضر شرح فيديو سريع قبل ما تبلّش باللوحات التفاعلية؟ شغّله هون مباشرة (متوفر بالعربي والإنجليزي).' },
+  videos: {
+    en: { id: 'W01tIRP_Rqs', title: 'Supervised vs. Unsupervised Learning', channel: 'IBM Technology', duration: '6:58', noteEn: 'Pay attention to how Unsupervised Learning skips labels completely and uses Clustering to uncover hidden patterns.', noteAr: 'ركّز على كيف التعلّم غير الموجّه بستغني عن التسميات تمامًا وبستعمل التجميع لاكتشاف الأنماط المخفية.' },
+    ar: { id: 'QHJdOkQkjUE', title: 'G-02 - مفهوم العناقيد What is Clustering', channel: 'Hesham Asem', duration: '12:40', noteEn: 'Clear Arabic introduction to why clustering matters and how real-world datasets group naturally.', noteAr: 'مقدمة عربية ممتازة بتشرح شو هو التجميع (العناقيد)، ليش بنحتاجه بالواقع، وكيف بنفرّق بينه وبين التصنيف.' },
+  },
+  startFirstLabel: { en: 'Start Lesson 1: K-Means', ar: 'ابدأ الدرس الأول: K-Means' },
+  firstLessonKey: '4/kmeans',
+};

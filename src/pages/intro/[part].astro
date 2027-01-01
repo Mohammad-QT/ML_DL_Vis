@@ -1,0 +1,12 @@
+---
+import PartIntro from '../../components/PartIntro.astro';
+import { PART_INTRO_IDS, type IntroPartId } from '../../intro/data';
+
+export function getStaticPaths() {
+  return PART_INTRO_IDS.map(part => ({ params: { part }, props: { part } }));
+}
+
+interface Props { part: IntroPartId }
+const { part } = Astro.props;
+---
+<PartIntro lang="en" part={part} />

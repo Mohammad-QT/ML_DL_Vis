@@ -5,6 +5,7 @@
 // On lesson pages it also records progress (steps opened, quiz passed) and fills the step indicator.
 import { href, fill, nav, type Lang } from '../i18n/ui';
 import { PARTS, KEYS, lessonName, partName } from '../course';
+import { hasPartIntro, introSections } from '../intro/data';
 
 interface Props { lang: Lang; current?: string }
 const { lang, current = '' } = Astro.props;
@@ -37,7 +38,7 @@ const chev = '<svg class="chev" viewBox="0 0 24 24" width="16" height="16" fill=
   <ol class="parts">
     {PARTS.map((p) => {
       const keys = p.lessons.map(l => l.key).join(',');
-      const mine = p.lessons.some(l => l.key === current) || current === `review/${p.id}`;
+      const mine = p.lessons.some(l => l.key === current) || current === `review/${p.id}` || current === `intro/${p.id}`;
       return <>
         <li class:list={['part', { mine, open: mine }]} data-part={p.id}>
           <button class="ph" type="button" aria-expanded={mine ? 'true' : 'false'} aria-controls={`rail-p${p.id}`} title={partName(lang, p.id)}>
@@ -48,6 +49,29 @@ const chev = '<svg class="chev" viewBox="0 0 24 24" width="16" height="16" fill=
           </button>
           <span class="track"><i data-bar data-keys={keys}></i></span>
           <ol class="lessons" id={`rail-p${p.id}`}>
+            {hasPartIntro(p.id) && (
+              <li class="intro-li">
+                <a class="intro-link" href={href(lang, `intro/${p.id}/`)} data-intro={p.id} aria-current={current === `intro/${p.id}` ? 'page' : undefined}>
+                  <svg class="intro-ico" viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><polygon points="4.5 2.5 13 8 4.5 13.5"/></svg>
+                  <span class="ln">
+                    <span class="intro-row"><bdi>{t.part_intro}</bdi><span class="start-pill">{t.start_badge}</span></span>
+                    {current === `intro/${p.id}` && <small class="here">{t.here}</small>}
+                  </span>
+                </a>
+                {current === `intro/${p.id}` && (
+                  <ol class="intro-toc" data-intro-toc aria-label={t.part_intro}>
+                    {introSections(p.id, lang).map((sec, idx) => (
+                      <li>
+                        <a href={`#sec-${sec.id}`} data-toc-link={sec.id} class:list={[{ on: idx === 0 }]} aria-current={idx === 0 ? 'location' : undefined}>
+                          <span class="toc-n mono">{idx + 1}</span>
+                          <span>{sec.label}</span>
+                        </a>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </li>
+            )}
             {p.lessons.map(l => (
               <li><a href={href(lang, l.path)} data-lesson={l.key} aria-current={l.key === current ? 'page' : undefined}>
                 <span class="dot" aria-hidden="true"></span>
@@ -134,6 +158,31 @@ const chev = '<svg class="chev" viewBox="0 0 24 24" width="16" height="16" fill=
   .lessons a:hover { color: var(--ink); background: var(--paper); }
   .lessons a[aria-current="page"] { color: var(--ink); background: var(--paper); border-color: var(--ink); font-weight: 700; box-shadow: 0 3px 0 var(--lift); }
   .lessons a.next { color: var(--ink); border-color: var(--rule); border-style: dashed; }
+  .intro-li { margin-bottom: 5px; padding-bottom: 5px; border-bottom: 1px dashed var(--rule); }
+  .intro-link { display: grid; grid-template-columns: 14px minmax(0, 1fr); align-items: start; gap: 9px; color: var(--ink); font-weight: 750; background: color-mix(in srgb, var(--hl) 12%, transparent); }
+  .intro-ico { margin-top: 3px; color: var(--ink); }
+  .intro-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .start-pill { font: 700 10.5px var(--mono); text-transform: uppercase; letter-spacing: .03em; background: var(--hl); color: #15202b; padding: 1px 6px; border-radius: 6px; white-space: nowrap; }
+  :global(html[dir="rtl"]) .start-pill { letter-spacing: 0; font-family: var(--body); }
+  .intro-toc { list-style: none; margin: 6px 0 4px 12px; padding-inline-start: 10px; border-inline-start: 2px solid var(--rule); display: grid; gap: 2px; transition: opacity .15s; }
+  .intro-toc.toc-dim { opacity: .55; }
+  :global(html[dir="rtl"]) .intro-toc { margin: 6px 12px 4px 0; }
+  .intro-toc a {
+    display: grid; grid-template-columns: 18px minmax(0, 1fr); align-items: center; gap: 6px;
+    padding: 4px 7px; border-radius: 8px; font-size: 12.8px; line-height: 1.3;
+    color: var(--muted); border: 1px solid transparent; text-decoration: none;
+  }
+  .intro-toc a:hover { color: var(--ink); background: var(--paper); }
+  .intro-toc a.on {
+    color: var(--sheet); font-weight: 750;
+    background: var(--ink);
+    border-color: var(--ink);
+  }
+  .toc-n {
+    width: 17px; height: 17px; border-radius: 5px; display: grid; place-items: center;
+    font-size: 10.5px; font-weight: 700; background: var(--paper); border: 1px solid var(--rule); color: var(--muted);
+  }
+  .intro-toc a.on .toc-n { background: var(--hl); border-color: #d9b928; color: #15202b; }
   .rev-li { margin-top: 4px; padding-top: 4px; border-top: 1px dashed var(--rule); }
   .rev-link { display: grid; grid-template-columns: 14px minmax(0, 1fr); align-items: start; gap: 9px; color: var(--a); font-weight: 700; }
   .rev-ico { margin-top: 3px; color: var(--a); }
